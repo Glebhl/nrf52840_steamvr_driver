@@ -1,9 +1,10 @@
 #include "tracker_device.hpp"
 
+#include <algorithm>
+
 namespace
 {
 constexpr const char* kTrackingSystemName = "mytracker";
-constexpr const char* kSerialNumber = "MYTRACKER_001";
 constexpr const char* kModelNumber = "MyTracker Virtual Tracker";
 constexpr const char* kManufacturerName = "MyTracker";
 constexpr const char* kControllerType = "vive_tracker";
@@ -15,11 +16,37 @@ vr::HmdQuaternion_t IdentityQuaternion()
     q.w = 1.0;
     return q;
 }
+
+vr::DriverPose_t DefaultPose()
+{
+    vr::DriverPose_t pose = {};
+
+    pose.qWorldFromDriverRotation = IdentityQuaternion();
+    pose.qDriverFromHeadRotation = IdentityQuaternion();
+    pose.qRotation = IdentityQuaternion();
+    pose.result = vr::TrackingResult_Uninitialized;
+    pose.poseIsValid = false;
+    pose.deviceIsConnected = false;
+
+    return pose;
+}
 }
 
-const char* TrackerDevice::SerialNumber()
+TrackerDevice::TrackerDevice(const char* name, const char* serialNumber)
+    : m_name(name),
+      m_serialNumber(serialNumber),
+      m_pose(DefaultPose())
 {
-    return kSerialNumber;
+}
+
+const char* TrackerDevice::Name() const
+{
+    return m_name.c_str();
+}
+
+const char* TrackerDevice::SerialNumber() const
+{
+    return m_serialNumber.c_str();
 }
 
 vr::EVRInitError TrackerDevice::Activate(uint32_t unObjectId)
@@ -31,14 +58,15 @@ vr::EVRInitError TrackerDevice::Activate(uint32_t unObjectId)
 
     vr::VRProperties()->SetStringProperty(container, vr::Prop_TrackingSystemName_String, kTrackingSystemName);
     vr::VRProperties()->SetStringProperty(container, vr::Prop_ModelNumber_String, kModelNumber);
-    vr::VRProperties()->SetStringProperty(container, vr::Prop_SerialNumber_String, kSerialNumber);
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_SerialNumber_String, m_serialNumber.c_str());
     vr::VRProperties()->SetStringProperty(container, vr::Prop_ManufacturerName_String, kManufacturerName);
     vr::VRProperties()->SetStringProperty(container, vr::Prop_ControllerType_String, kControllerType);
     vr::VRProperties()->SetStringProperty(container, vr::Prop_RenderModelName_String, kRenderModelName);
     vr::VRProperties()->SetBoolProperty(container, vr::Prop_DeviceIsWireless_Bool, true);
     vr::VRProperties()->SetBoolProperty(container, vr::Prop_DeviceProvidesBatteryStatus_Bool, true);
-    vr::VRProperties()->SetFloatProperty(container, vr::Prop_DeviceBatteryPercentage_Float, 1.0f);
+    vr::VRProperties()->SetFloatProperty(container, vr::Prop_DeviceBatteryPercentage_Float, m_batteryCharge);
     vr::VRProperties()->SetInt32Property(container, vr::Prop_ControllerRoleHint_Int32, vr::TrackedControllerRole_OptOut);
+    m_lastPublishedBatteryCharge = m_batteryCharge;
 
     RunFrame();
     return vr::VRInitError_None;
@@ -71,21 +99,34 @@ void TrackerDevice::DebugRequest(const char* pchRequest, char* pchResponseBuffer
 
 vr::DriverPose_t TrackerDevice::GetPose()
 {
-    vr::DriverPose_t pose = {};
+    std::lock_guard<std::mutex> lock(m_stateMutex);
 
-    pose.qWorldFromDriverRotation = IdentityQuaternion();
-    pose.qDriverFromHeadRotation = IdentityQuaternion();
-    pose.qRotation = IdentityQuaternion();
-
-    pose.vecPosition[0] = 0.0;
-    pose.vecPosition[1] = 1.0;
-    pose.vecPosition[2] = -1.0;
-
-    pose.result = vr::TrackingResult_Running_OK;
-    pose.poseIsValid = true;
-    pose.deviceIsConnected = true;
+    vr::DriverPose_t pose = m_pose;
+    pose.deviceIsConnected = m_isTrackingActive;
+    pose.poseIsValid = m_isTrackingActive;
+    pose.result = m_isTrackingActive
+        ? vr::TrackingResult_Running_OK
+        : vr::TrackingResult_Uninitialized;
 
     return pose;
+}
+
+void TrackerDevice::UpdatePose(const vr::DriverPose_t& pose)
+{
+    std::lock_guard<std::mutex> lock(m_stateMutex);
+    m_pose = pose;
+}
+
+void TrackerDevice::SetTrackingActive(bool isActive)
+{
+    std::lock_guard<std::mutex> lock(m_stateMutex);
+    m_isTrackingActive = isActive;
+}
+
+void TrackerDevice::UpdateBatteryCharge(float charge)
+{
+    std::lock_guard<std::mutex> lock(m_stateMutex);
+    m_batteryCharge = std::clamp(charge, 0.0f, 1.0f);
 }
 
 void TrackerDevice::RunFrame()
@@ -94,7 +135,32 @@ void TrackerDevice::RunFrame()
     {
         return;
     }
+    
+    UpdateTrackerPose();
+    UpdateBatteryProperty();
+}
 
+void TrackerDevice::UpdateTrackerPose() {
     const vr::DriverPose_t pose = GetPose();
     vr::VRServerDriverHost()->TrackedDevicePoseUpdated(m_objectId, pose, sizeof(pose));
+}
+
+void TrackerDevice::UpdateBatteryProperty()
+{
+    float batteryCharge = 0.0f;
+    {
+        std::lock_guard<std::mutex> lock(m_stateMutex);
+        batteryCharge = m_batteryCharge;
+    }
+
+    if (batteryCharge == m_lastPublishedBatteryCharge)
+    {
+        return;
+    }
+
+    const vr::PropertyContainerHandle_t container =
+        vr::VRProperties()->TrackedDeviceToPropertyContainer(m_objectId);
+
+    vr::VRProperties()->SetFloatProperty(container, vr::Prop_DeviceBatteryPercentage_Float, batteryCharge);
+    m_lastPublishedBatteryCharge = batteryCharge;
 }

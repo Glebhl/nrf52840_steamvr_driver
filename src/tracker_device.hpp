@@ -2,10 +2,16 @@
 
 #include <openvr_driver.h>
 
+#include <mutex>
+#include <string>
+
 class TrackerDevice : public vr::ITrackedDeviceServerDriver
 {
 public:
-    static const char* SerialNumber();
+    TrackerDevice(const char* name, const char* serialNumber);
+
+    const char* Name() const;
+    const char* SerialNumber() const;
 
     vr::EVRInitError Activate(uint32_t unObjectId) override;
     void Deactivate() override;
@@ -14,8 +20,21 @@ public:
     void DebugRequest(const char* pchRequest, char* pchResponseBuffer, uint32_t unResponseBufferSize) override;
     vr::DriverPose_t GetPose() override;
 
+    void UpdatePose(const vr::DriverPose_t& pose);
+    void SetTrackingActive(bool isActive);
+    void UpdateBatteryCharge(float charge);
     void RunFrame();
-
+    
 private:
+    void UpdateTrackerPose();
+    void UpdateBatteryProperty();
+
+    std::string m_name;
+    std::string m_serialNumber;
     uint32_t m_objectId = vr::k_unTrackedDeviceIndexInvalid;
+    vr::DriverPose_t m_pose;
+    bool m_isTrackingActive = false;
+    float m_batteryCharge = 0.0f;
+    float m_lastPublishedBatteryCharge = -1.0f;
+    mutable std::mutex m_stateMutex;
 };
