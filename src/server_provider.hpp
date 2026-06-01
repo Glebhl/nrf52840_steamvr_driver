@@ -8,26 +8,25 @@
 
 #include "tracker_device.hpp"
 
-class ServerProvider : public vr::IServerTrackedDeviceProvider
-{
-public:
+class ServerProvider : public vr::IServerTrackedDeviceProvider {
+  public:
     ServerProvider();
 
-    vr::EVRInitError Init(vr::IVRDriverContext* pDriverContext) override;
+    vr::EVRInitError Init(vr::IVRDriverContext *pDriverContext) override;
 
     void Cleanup() override;
-    const char* const* GetInterfaceVersions() override;
+    const char *const *GetInterfaceVersions() override;
     void RunFrame() override;
     bool ShouldBlockStandbyMode() override;
     void EnterStandby() override;
     void LeaveStandby() override;
 
-    bool UpdateTrackerPose(std::string_view name, const vr::DriverPose_t& pose);
+    bool UpdateTrackerPose(std::string_view name, const vr::DriverPose_t &pose);
     bool SetTrackerTrackingActive(std::string_view name, bool isActive);
     bool UpdateTrackerBatteryCharge(std::string_view name, float charge);
 
-private:
-    TrackerDevice* FindTracker(std::string_view name);
+  private:
+    TrackerDevice *FindTracker(std::string_view name);
 
     std::vector<std::unique_ptr<TrackerDevice>> m_trackers;
 };

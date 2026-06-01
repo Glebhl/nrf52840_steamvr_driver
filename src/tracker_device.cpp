@@ -2,23 +2,20 @@
 
 #include <algorithm>
 
-namespace
-{
-constexpr const char* kTrackingSystemName = "mytracker";
-constexpr const char* kModelNumber = "MyTracker Virtual Tracker";
-constexpr const char* kManufacturerName = "MyTracker";
-constexpr const char* kControllerType = "vive_tracker";
-constexpr const char* kRenderModelName = "vr_tracker_vive_1_0";
+namespace {
+constexpr const char *kTrackingSystemName = "mytracker";
+constexpr const char *kModelNumber = "MyTracker Virtual Tracker";
+constexpr const char *kManufacturerName = "MyTracker";
+constexpr const char *kControllerType = "vive_tracker";
+constexpr const char *kRenderModelName = "vr_tracker_vive_1_0";
 
-vr::HmdQuaternion_t IdentityQuaternion()
-{
+vr::HmdQuaternion_t IdentityQuaternion() {
     vr::HmdQuaternion_t q = {};
     q.w = 1.0;
     return q;
 }
 
-vr::DriverPose_t DefaultPose()
-{
+vr::DriverPose_t DefaultPose() {
     vr::DriverPose_t pose = {};
 
     pose.qWorldFromDriverRotation = IdentityQuaternion();
@@ -30,27 +27,23 @@ vr::DriverPose_t DefaultPose()
 
     return pose;
 }
-}
+} // namespace
 
-TrackerDevice::TrackerDevice(const char* name, const char* serialNumber)
+TrackerDevice::TrackerDevice(const char *name, const char *serialNumber)
     : m_name(name),
       m_serialNumber(serialNumber),
-      m_pose(DefaultPose())
-{
+      m_pose(DefaultPose()) {
 }
 
-const char* TrackerDevice::Name() const
-{
+const char *TrackerDevice::Name() const {
     return m_name.c_str();
 }
 
-const char* TrackerDevice::SerialNumber() const
-{
+const char *TrackerDevice::SerialNumber() const {
     return m_serialNumber.c_str();
 }
 
-vr::EVRInitError TrackerDevice::Activate(uint32_t unObjectId)
-{
+vr::EVRInitError TrackerDevice::Activate(uint32_t unObjectId) {
     m_objectId = unObjectId;
 
     const vr::PropertyContainerHandle_t container =
@@ -72,70 +65,59 @@ vr::EVRInitError TrackerDevice::Activate(uint32_t unObjectId)
     return vr::VRInitError_None;
 }
 
-void TrackerDevice::Deactivate()
-{
+void TrackerDevice::Deactivate() {
     m_objectId = vr::k_unTrackedDeviceIndexInvalid;
 }
 
-void TrackerDevice::EnterStandby()
-{
+void TrackerDevice::EnterStandby() {
 }
 
-void* TrackerDevice::GetComponent(const char* pchComponentNameAndVersion)
-{
+void *TrackerDevice::GetComponent(const char *pchComponentNameAndVersion) {
     (void)pchComponentNameAndVersion;
     return nullptr;
 }
 
-void TrackerDevice::DebugRequest(const char* pchRequest, char* pchResponseBuffer, uint32_t unResponseBufferSize)
-{
+void TrackerDevice::DebugRequest(const char *pchRequest, char *pchResponseBuffer, uint32_t unResponseBufferSize) {
     (void)pchRequest;
 
-    if (pchResponseBuffer != nullptr && unResponseBufferSize > 0)
-    {
+    if (pchResponseBuffer != nullptr && unResponseBufferSize > 0) {
         pchResponseBuffer[0] = '\0';
     }
 }
 
-vr::DriverPose_t TrackerDevice::GetPose()
-{
+vr::DriverPose_t TrackerDevice::GetPose() {
     std::lock_guard<std::mutex> lock(m_stateMutex);
 
     vr::DriverPose_t pose = m_pose;
     pose.deviceIsConnected = m_isTrackingActive;
     pose.poseIsValid = m_isTrackingActive;
     pose.result = m_isTrackingActive
-        ? vr::TrackingResult_Running_OK
-        : vr::TrackingResult_Uninitialized;
+                      ? vr::TrackingResult_Running_OK
+                      : vr::TrackingResult_Uninitialized;
 
     return pose;
 }
 
-void TrackerDevice::UpdatePose(const vr::DriverPose_t& pose)
-{
+void TrackerDevice::UpdatePose(const vr::DriverPose_t &pose) {
     std::lock_guard<std::mutex> lock(m_stateMutex);
     m_pose = pose;
 }
 
-void TrackerDevice::SetTrackingActive(bool isActive)
-{
+void TrackerDevice::SetTrackingActive(bool isActive) {
     std::lock_guard<std::mutex> lock(m_stateMutex);
     m_isTrackingActive = isActive;
 }
 
-void TrackerDevice::UpdateBatteryCharge(float charge)
-{
+void TrackerDevice::UpdateBatteryCharge(float charge) {
     std::lock_guard<std::mutex> lock(m_stateMutex);
     m_batteryCharge = std::clamp(charge, 0.0f, 1.0f);
 }
 
-void TrackerDevice::RunFrame()
-{
-    if (m_objectId == vr::k_unTrackedDeviceIndexInvalid)
-    {
+void TrackerDevice::RunFrame() {
+    if (m_objectId == vr::k_unTrackedDeviceIndexInvalid) {
         return;
     }
-    
+
     UpdateTrackerPose();
     UpdateBatteryProperty();
 }
@@ -145,16 +127,13 @@ void TrackerDevice::UpdateTrackerPose() {
     vr::VRServerDriverHost()->TrackedDevicePoseUpdated(m_objectId, pose, sizeof(pose));
 }
 
-void TrackerDevice::UpdateBatteryProperty()
-{
-    float batteryCharge = 0.0f;
-    {
+void TrackerDevice::UpdateBatteryProperty() {
+    const float batteryCharge = [this]() {
         std::lock_guard<std::mutex> lock(m_stateMutex);
-        batteryCharge = m_batteryCharge;
-    }
+        return m_batteryCharge;
+    }();
 
-    if (batteryCharge == m_lastPublishedBatteryCharge)
-    {
+    if (batteryCharge == m_lastPublishedBatteryCharge) {
         return;
     }
 

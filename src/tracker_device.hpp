@@ -5,27 +5,26 @@
 #include <mutex>
 #include <string>
 
-class TrackerDevice : public vr::ITrackedDeviceServerDriver
-{
-public:
-    TrackerDevice(const char* name, const char* serialNumber);
+class TrackerDevice : public vr::ITrackedDeviceServerDriver {
+  public:
+    TrackerDevice(const char *name, const char *serialNumber);
 
-    const char* Name() const;
-    const char* SerialNumber() const;
+    const char *Name() const;
+    const char *SerialNumber() const;
 
     vr::EVRInitError Activate(uint32_t unObjectId) override;
     void Deactivate() override;
     void EnterStandby() override;
-    void* GetComponent(const char* pchComponentNameAndVersion) override;
-    void DebugRequest(const char* pchRequest, char* pchResponseBuffer, uint32_t unResponseBufferSize) override;
+    void *GetComponent(const char *pchComponentNameAndVersion) override;
+    void DebugRequest(const char *pchRequest, char *pchResponseBuffer, uint32_t unResponseBufferSize) override;
     vr::DriverPose_t GetPose() override;
 
-    void UpdatePose(const vr::DriverPose_t& pose);
+    void UpdatePose(const vr::DriverPose_t &pose);
     void SetTrackingActive(bool isActive);
     void UpdateBatteryCharge(float charge);
     void RunFrame();
-    
-private:
+
+  private:
     void UpdateTrackerPose();
     void UpdateBatteryProperty();
 
