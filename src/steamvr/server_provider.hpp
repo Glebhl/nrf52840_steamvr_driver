@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "pose_converter.hpp"
 #include "tracker_device.hpp"
 
 class ServerProvider : public vr::IServerTrackedDeviceProvider {
@@ -24,6 +25,7 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     bool UpdateTrackerPose(std::string_view name, const vr::DriverPose_t &pose);
     bool SetTrackerTrackingActive(std::string_view name, bool isActive);
     bool UpdateTrackerBatteryCharge(std::string_view name, float charge);
+    bool ApplySkeletonPose(const pose_converter::SkeletonPose &skeleton);
 
   private:
     TrackerDevice *FindTracker(std::string_view name);

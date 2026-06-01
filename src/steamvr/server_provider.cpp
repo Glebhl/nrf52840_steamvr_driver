@@ -1,28 +1,11 @@
 #include "server_provider.hpp"
 
-#include <array>
 #include <string>
 
-namespace {
-struct TrackerDescription {
-    const char *name;
-    const char *serialNumber;
-};
-
-constexpr std::array<TrackerDescription, 6> kInitialTrackers = {{
-    {"waist", "MYTRACKER_WAIST"},
-    {"chest", "MYTRACKER_CHEST"},
-    {"left_knee", "MYTRACKER_LEFT_KNEE"},
-    {"right_knee", "MYTRACKER_RIGHT_KNEE"},
-    {"left_foot", "MYTRACKER_LEFT_FOOT"},
-    {"right_foot", "MYTRACKER_RIGHT_FOOT"},
-}};
-} // namespace
-
 ServerProvider::ServerProvider() {
-    m_trackers.reserve(kInitialTrackers.size());
+    m_trackers.reserve(pose_converter::kTrackerDefinitions.size());
 
-    for (const TrackerDescription &tracker : kInitialTrackers) {
+    for (const pose_converter::TrackerDefinition &tracker : pose_converter::kTrackerDefinitions) {
         m_trackers.push_back(std::make_unique<TrackerDevice>(tracker.name, tracker.serialNumber));
     }
 }
@@ -111,6 +94,26 @@ bool ServerProvider::UpdateTrackerBatteryCharge(std::string_view name, float cha
 
     tracker->UpdateBatteryCharge(charge);
     return true;
+}
+
+bool ServerProvider::ApplySkeletonPose(const pose_converter::SkeletonPose &skeleton) {
+    const pose_converter::TrackerPoseList trackerPoses =
+        pose_converter::ConvertSkeletonToTrackerPoses(skeleton);
+
+    bool appliedAllTrackers = true;
+    for (const pose_converter::TrackerPose &trackerPose : trackerPoses) {
+        TrackerDevice *tracker = FindTracker(trackerPose.trackerName);
+        if (tracker == nullptr) {
+            appliedAllTrackers = false;
+            continue;
+        }
+
+        tracker->UpdatePose(trackerPose.pose);
+        tracker->SetTrackingActive(trackerPose.isTracked);
+        tracker->RunFrame();
+    }
+
+    return appliedAllTrackers;
 }
 
 TrackerDevice *ServerProvider::FindTracker(std::string_view name) {
