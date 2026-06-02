@@ -29,27 +29,21 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
         }
     }
 
-    // Temporary stub head position; the real value will come from the HMD.
+    // Stub HMD position
     const pose_converter::Vector3 headPosition = {0.0, 1.7, 0.0};
 
-    // Natural tilts for a relaxed standing pose. A bone extends along its local
-    // -Y axis, so an identity tilt points the bone straight down. The knee
-    // bones get a small sideways tilt so the left and right legs do not overlap.
-    // Foot tracker bones are lower legs here; keep them vertical until tracker
-    // orientation is represented separately from the bone direction.
+    // Standing-pose tilts
     const pose_converter::Quaternion kUpright = {1.0, 0.0, 0.0, 0.0};
     const pose_converter::Quaternion kLeftLeg = {0.99144486, 0.0, 0.0, -0.13052619};
     const pose_converter::Quaternion kRightLeg = {0.99144486, 0.0, 0.0, 0.13052619};
 
-    // Skeleton tree: the spine (chest -> waist) chains down from the head, then
-    // both legs branch off the waist. Each bone references its parent by index.
-    //   {trackerName, length, parentIndex, {tilt, angularVelocity}}
+    // Stub skeleton
     constexpr std::size_t kChest = 0;
     constexpr std::size_t kWaist = 1;
     constexpr std::size_t kLeftKnee = 2;
     constexpr std::size_t kRightKnee = 3;
     pose_converter::Skeleton skeleton = {
-        {"chest", 0.3, pose_converter::kNoParent, {kUpright, {}}},  // from head
+        {"chest", 0.3, pose_converter::kNoParent, {kUpright, {}}},
         {"waist", 0.4, kChest, {kUpright, {}}},
         {"left_knee", 0.5, kWaist, {kLeftLeg, {}}},
         {"right_knee", 0.5, kWaist, {kRightLeg, {}}},
@@ -57,7 +51,7 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
         {"right_foot", 0.5, kRightKnee, {kUpright, {}}},
     };
 
-    // TODO Catch not all trackers applied
+    // TODO: handle the case where not all trackers were applied.
     ApplySkeletonPose(skeleton, headPosition);
 
     return vr::VRInitError_None;
@@ -140,8 +134,6 @@ bool ServerProvider::ApplySkeletonPose(const pose_converter::Skeleton &skeleton,
         }
 
         tracker->UpdatePose(trackerPose.pose);
-        // tracker->SetTrackingActive(true);
-        // tracker->RunFrame();
     }
 
     return appliedAllTrackers;

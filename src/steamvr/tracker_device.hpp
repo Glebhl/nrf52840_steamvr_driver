@@ -5,6 +5,7 @@
 #include <mutex>
 #include <string>
 
+// A tracker object
 class TrackerDevice : public vr::ITrackedDeviceServerDriver {
   public:
     TrackerDevice(const char *name, const char *serialNumber);
@@ -12,6 +13,7 @@ class TrackerDevice : public vr::ITrackedDeviceServerDriver {
     const char *Name() const;
     const char *SerialNumber() const;
 
+    // ITrackedDeviceServerDriver interface
     vr::EVRInitError Activate(uint32_t unObjectId) override;
     void Deactivate() override;
     void EnterStandby() override;
@@ -19,9 +21,11 @@ class TrackerDevice : public vr::ITrackedDeviceServerDriver {
     void DebugRequest(const char *pchRequest, char *pchResponseBuffer, uint32_t unResponseBufferSize) override;
     vr::DriverPose_t GetPose() override;
 
+    // State updates for threading
     void UpdatePose(const vr::DriverPose_t &pose);
     void SetTrackingActive(bool isActive);
     void UpdateBatteryCharge(float charge);
+    
     void RunFrame();
 
   private:

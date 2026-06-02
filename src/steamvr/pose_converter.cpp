@@ -46,16 +46,14 @@ const Vector3 &ResolveEndpoint(std::size_t index, const Skeleton &skeleton, cons
     const Bone &bone = skeleton[index];
     states[index] = ResolveState::Resolving;
 
-    // A bone starts at its parent's endpoint, or at the head when it has no
-    // parent (or the parent link is invalid / would form a cycle).
+    // Start at the parent's endpoint, or the head for a root / invalid / cyclic parent
     Vector3 start = headPosition;
     const std::size_t parent = bone.parentIndex;
     if (parent < skeleton.size() && parent != index && states[parent] != ResolveState::Resolving) {
         start = ResolveEndpoint(parent, skeleton, headPosition, endpoints, states);
     }
 
-    // The bone extends downward in its local frame and is oriented by the joint
-    // tilt, then offset from its start point.
+    // The bone points along local -Y, rotated by the joint tilt
     const Vector3 localOffset = {0.0, -bone.length, 0.0};
     const Vector3 worldOffset = Rotate(bone.joint.tilt, localOffset);
     endpoints[index] = {
@@ -89,10 +87,8 @@ vr::DriverPose_t ToDriverPose(const Vector3 &position, const Quaternion &rotatio
 TrackerPoseList ConvertSkeletonToTrackerPoses(const Skeleton &skeleton, const Vector3 &headPosition) {
     const std::size_t count = skeleton.size();
 
-    // World-space endpoint of every bone, resolved on demand. The order of
-    // bones in the skeleton does not matter: each bone resolves its parent
-    // (and the parent's parent, ...) before computing its own position, so a
-    // child placed before its parent still follows that parent correctly.
+    // Endpoints resolved on demand; a bone resolves its parent first, so bone
+    // order in the skeleton is irrelevant
     std::vector<Vector3> endpoints(count);
     std::vector<ResolveState> states(count, ResolveState::Unresolved);
 

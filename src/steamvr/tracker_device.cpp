@@ -3,6 +3,7 @@
 #include <algorithm>
 
 namespace {
+// VIVE tracker properties.
 constexpr const char *kTrackingSystemName = "lighthouse";
 constexpr const char *kModelNumber = "VIVE Tracker MV";
 constexpr const char *kManufacturerName = "HTC";
