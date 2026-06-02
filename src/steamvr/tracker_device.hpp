@@ -32,7 +32,7 @@ class TrackerDevice : public vr::ITrackedDeviceServerDriver {
     std::string m_serialNumber;
     uint32_t m_objectId = vr::k_unTrackedDeviceIndexInvalid;
     vr::DriverPose_t m_pose;
-    bool m_isTrackingActive = false;
+    bool m_isTrackingActive = true;
     float m_batteryCharge = 0.0f;
     float m_lastPublishedBatteryCharge = -1.0f;
     mutable std::mutex m_stateMutex;

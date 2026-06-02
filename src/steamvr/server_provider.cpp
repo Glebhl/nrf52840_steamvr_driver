@@ -33,13 +33,13 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
     const pose_converter::Vector3 headPosition = {0.0, 1.7, 0.0};
 
     // Natural tilts for a relaxed standing pose. A bone extends along its local
-    // -Y axis, so an identity tilt points the bone straight down: that already
-    // matches a vertical spine and straight legs. The feet are the exception --
-    // a standing foot is horizontal, pointing forward, so it is tilted by +90
-    // degrees about the X axis, turning the bone from straight-down into the
-    // forward (-Z) direction.
+    // -Y axis, so an identity tilt points the bone straight down. The knee
+    // bones get a small sideways tilt so the left and right legs do not overlap.
+    // Foot tracker bones are lower legs here; keep them vertical until tracker
+    // orientation is represented separately from the bone direction.
     const pose_converter::Quaternion kUpright = {1.0, 0.0, 0.0, 0.0};
-    const pose_converter::Quaternion kFootForward = {0.70710678, 0.70710678, 0.0, 0.0};
+    const pose_converter::Quaternion kLeftLeg = {0.99144486, 0.0, 0.0, -0.13052619};
+    const pose_converter::Quaternion kRightLeg = {0.99144486, 0.0, 0.0, 0.13052619};
 
     // Skeleton tree: the spine (chest -> waist) chains down from the head, then
     // both legs branch off the waist. Each bone references its parent by index.
@@ -51,10 +51,10 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
     pose_converter::Skeleton skeleton = {
         {"chest", 0.3, pose_converter::kNoParent, {kUpright, {}}},  // from head
         {"waist", 0.4, kChest, {kUpright, {}}},
-        {"left_knee", 0.5, kWaist, {kUpright, {}}},
-        {"right_knee", 0.5, kWaist, {kUpright, {}}},
-        {"left_foot", 0.25, kLeftKnee, {kFootForward, {}}},
-        {"right_foot", 0.25, kRightKnee, {kFootForward, {}}},
+        {"left_knee", 0.5, kWaist, {kLeftLeg, {}}},
+        {"right_knee", 0.5, kWaist, {kRightLeg, {}}},
+        {"left_foot", 0.5, kLeftKnee, {kUpright, {}}},
+        {"right_foot", 0.5, kRightKnee, {kUpright, {}}},
     };
 
     // TODO Catch not all trackers applied
