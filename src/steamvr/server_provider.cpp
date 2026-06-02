@@ -29,6 +29,22 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
         }
     }
 
+    pose_converter::SkeletonPose skeleton = {};
+
+    skeleton[0].position = {0.0, 1.0, 0.0};    // waist
+    skeleton[1].position = {0.0, 1.4, 0.0};    // chest
+    skeleton[2].position = {-0.2, 0.6, 0.0};   // left_knee
+    skeleton[3].position = {0.2, 0.6, 0.0};    // right_knee
+    skeleton[4].position = {-0.2, 0.05, 0.0};  // left_foot
+    skeleton[5].position = {0.2, 0.05, 0.0};   // right_foot
+
+    for (pose_converter::SkeletonJoint &joint : skeleton) {
+        joint.rotation = {1.0, 0.0, 0.0, 0.0};
+        joint.isTracked = true;
+    }
+
+    ApplySkeletonPose(skeleton);
+
     return vr::VRInitError_None;
 }
 
