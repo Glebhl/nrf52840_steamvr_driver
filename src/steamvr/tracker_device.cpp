@@ -3,11 +3,11 @@
 #include <algorithm>
 
 namespace {
-constexpr const char *kTrackingSystemName = "mytracker";
-constexpr const char *kModelNumber = "MyTracker Virtual Tracker";
-constexpr const char *kManufacturerName = "MyTracker";
+constexpr const char *kTrackingSystemName = "lighthouse";
+constexpr const char *kModelNumber = "VIVE Tracker MV";
+constexpr const char *kManufacturerName = "HTC";
 constexpr const char *kControllerType = "vive_tracker";
-constexpr const char *kRenderModelName = "vr_tracker_vive_1_0";
+constexpr const char *kRenderModelName = "{htc}vr_tracker_vive_1_0";
 
 vr::HmdQuaternion_t IdentityQuaternion() {
     vr::HmdQuaternion_t q = {};
