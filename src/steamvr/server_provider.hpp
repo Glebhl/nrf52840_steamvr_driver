@@ -25,7 +25,7 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     bool UpdateTrackerPose(std::string_view name, const vr::DriverPose_t &pose);
     bool SetTrackerTrackingActive(std::string_view name, bool isActive);
     bool UpdateTrackerBatteryCharge(std::string_view name, float charge);
-    bool ApplySkeletonPose(const pose_converter::SkeletonPose &skeleton);
+    bool ApplySkeletonPose(const pose_converter::Skeleton &skeleton, const pose_converter::Vector3 &headPosition);
 
   private:
     TrackerDevice *FindTracker(std::string_view name);

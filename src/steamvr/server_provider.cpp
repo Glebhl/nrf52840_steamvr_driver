@@ -29,21 +29,36 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
         }
     }
 
-    pose_converter::SkeletonPose skeleton = {};
+    // Temporary stub head position; the real value will come from the HMD.
+    const pose_converter::Vector3 headPosition = {0.0, 1.7, 0.0};
 
-    skeleton[0].position = {0.0, 1.0, 0.0};    // waist
-    skeleton[1].position = {0.0, 1.4, 0.0};    // chest
-    skeleton[2].position = {-0.2, 0.6, 0.0};   // left_knee
-    skeleton[3].position = {0.2, 0.6, 0.0};    // right_knee
-    skeleton[4].position = {-0.2, 0.05, 0.0};  // left_foot
-    skeleton[5].position = {0.2, 0.05, 0.0};   // right_foot
+    // Natural tilts for a relaxed standing pose. A bone extends along its local
+    // -Y axis, so an identity tilt points the bone straight down: that already
+    // matches a vertical spine and straight legs. The feet are the exception --
+    // a standing foot is horizontal, pointing forward, so it is tilted by +90
+    // degrees about the X axis, turning the bone from straight-down into the
+    // forward (-Z) direction.
+    const pose_converter::Quaternion kUpright = {1.0, 0.0, 0.0, 0.0};
+    const pose_converter::Quaternion kFootForward = {0.70710678, 0.70710678, 0.0, 0.0};
 
-    for (pose_converter::SkeletonJoint &joint : skeleton) {
-        joint.rotation = {1.0, 0.0, 0.0, 0.0};
-        joint.isTracked = true;
-    }
+    // Skeleton tree: the spine (chest -> waist) chains down from the head, then
+    // both legs branch off the waist. Each bone references its parent by index.
+    //   {trackerName, length, parentIndex, {tilt, angularVelocity}}
+    constexpr std::size_t kChest = 0;
+    constexpr std::size_t kWaist = 1;
+    constexpr std::size_t kLeftKnee = 2;
+    constexpr std::size_t kRightKnee = 3;
+    pose_converter::Skeleton skeleton = {
+        {"chest", 0.3, pose_converter::kNoParent, {kUpright, {}}},  // from head
+        {"waist", 0.4, kChest, {kUpright, {}}},
+        {"left_knee", 0.5, kWaist, {kUpright, {}}},
+        {"right_knee", 0.5, kWaist, {kUpright, {}}},
+        {"left_foot", 0.25, kLeftKnee, {kFootForward, {}}},
+        {"right_foot", 0.25, kRightKnee, {kFootForward, {}}},
+    };
 
-    ApplySkeletonPose(skeleton);
+    // TODO Catch not all trackers applied
+    ApplySkeletonPose(skeleton, headPosition);
 
     return vr::VRInitError_None;
 }
@@ -112,9 +127,9 @@ bool ServerProvider::UpdateTrackerBatteryCharge(std::string_view name, float cha
     return true;
 }
 
-bool ServerProvider::ApplySkeletonPose(const pose_converter::SkeletonPose &skeleton) {
+bool ServerProvider::ApplySkeletonPose(const pose_converter::Skeleton &skeleton, const pose_converter::Vector3 &headPosition) {
     const pose_converter::TrackerPoseList trackerPoses =
-        pose_converter::ConvertSkeletonToTrackerPoses(skeleton);
+        pose_converter::ConvertSkeletonToTrackerPoses(skeleton, headPosition);
 
     bool appliedAllTrackers = true;
     for (const pose_converter::TrackerPose &trackerPose : trackerPoses) {
@@ -125,8 +140,8 @@ bool ServerProvider::ApplySkeletonPose(const pose_converter::SkeletonPose &skele
         }
 
         tracker->UpdatePose(trackerPose.pose);
-        tracker->SetTrackingActive(trackerPose.isTracked);
-        tracker->RunFrame();
+        // tracker->SetTrackingActive(true);
+        // tracker->RunFrame();
     }
 
     return appliedAllTrackers;
