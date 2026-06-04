@@ -2,6 +2,25 @@
 
 #include <string>
 
+namespace {
+bool TryGetHeadPosition(pose_converter::Vector3 &headPosition) {
+    vr::TrackedDevicePose_t headPose = {};
+    vr::VRServerDriverHost()->GetRawTrackedDevicePoses(0.0f, &headPose, 1);
+
+    if (!headPose.bDeviceIsConnected || !headPose.bPoseIsValid) {
+        return false;
+    }
+
+    const vr::HmdMatrix34_t &transform = headPose.mDeviceToAbsoluteTracking;
+    headPosition = {
+        transform.m[0][3],
+        transform.m[1][3],
+        transform.m[2][3],
+    };
+    return true;
+}
+} // namespace
+
 ServerProvider::ServerProvider() {
     m_trackers.reserve(pose_converter::kTrackerDefinitions.size());
 
@@ -29,9 +48,6 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
         }
     }
 
-    // Stub HMD position
-    const pose_converter::Vector3 headPosition = {0.0, 1.7, 0.0};
-
     // Standing-pose tilts
     const pose_converter::Quaternion kUpright = {1.0, 0.0, 0.0, 0.0};
     const pose_converter::Quaternion kLeftLeg = {0.99144486, 0.0, 0.0, -0.13052619};
@@ -42,7 +58,7 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
     constexpr std::size_t kWaist = 1;
     constexpr std::size_t kLeftKnee = 2;
     constexpr std::size_t kRightKnee = 3;
-    pose_converter::Skeleton skeleton = {
+    m_skeleton = {
         {"chest", 0.3, pose_converter::kNoParent, {kUpright, {}}},
         {"waist", 0.4, kChest, {kUpright, {}}},
         {"left_knee", 0.5, kWaist, {kLeftLeg, {}}},
@@ -50,9 +66,6 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
         {"left_foot", 0.5, kLeftKnee, {kUpright, {}}},
         {"right_foot", 0.5, kRightKnee, {kUpright, {}}},
     };
-
-    // TODO: handle the case where not all trackers were applied.
-    ApplySkeletonPose(skeleton, headPosition);
 
     return vr::VRInitError_None;
 }
@@ -72,6 +85,12 @@ const char *const *ServerProvider::GetInterfaceVersions() {
 }
 
 void ServerProvider::RunFrame() {
+    pose_converter::Vector3 headPosition;
+    if (TryGetHeadPosition(headPosition)) {
+        // TODO: handle the case where not all trackers were applied.
+        ApplySkeletonPose(m_skeleton, headPosition);
+    }
+
     for (const std::unique_ptr<TrackerDevice> &tracker : m_trackers) {
         tracker->RunFrame();
     }

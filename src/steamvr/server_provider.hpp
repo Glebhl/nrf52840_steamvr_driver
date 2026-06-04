@@ -33,4 +33,5 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     TrackerDevice *FindTracker(std::string_view name);
 
     std::vector<std::unique_ptr<TrackerDevice>> m_trackers;
+    pose_converter::Skeleton m_skeleton;
 };
