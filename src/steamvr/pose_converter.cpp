@@ -1,5 +1,7 @@
 #include "pose_converter.hpp"
 
+#include <cmath>
+
 namespace pose_converter {
 namespace {
 
@@ -94,6 +96,34 @@ vr::DriverPose_t ToDriverPose(const Vector3 &position, const Quaternion &rotatio
 
 } // namespace
 
+Quaternion QuaternionFromEuler(double pitchDeg, double yawDeg, double rollDeg) {
+    constexpr double kDegToRad = 3.14159265358979323846 / 180.0;
+
+    // Per-axis quaternions: rotation by theta about a unit axis n is
+    // (cos(theta/2), n * sin(theta/2)).
+    const double hp = pitchDeg * kDegToRad * 0.5;
+    const double hy = yawDeg * kDegToRad * 0.5;
+    const double hr = rollDeg * kDegToRad * 0.5;
+
+    const Quaternion pitch = {std::cos(hp), std::sin(hp), 0.0, 0.0}; // about +X
+    const Quaternion yaw = {std::cos(hy), 0.0, std::sin(hy), 0.0};   // about +Y
+    const Quaternion roll = {std::cos(hr), 0.0, 0.0, std::sin(hr)};  // about +Z
+
+    // Applied yaw -> pitch -> roll (roll is the innermost / first rotation).
+    return Multiply(yaw, Multiply(pitch, roll));
+}
+
+MountOffset MountOffsetForTracker(std::string_view trackerName) {
+    for (const TrackerMount &mount : kTrackerMounts) {
+        if (mount.trackerName == trackerName) {
+            return {mount.position,
+                    QuaternionFromEuler(mount.pitchDeg, mount.yawDeg, mount.rollDeg)};
+        }
+    }
+
+    return {}; // unknown tracker: no shift
+}
+
 Quaternion SensorOrientationToSteamVr(const Quaternion &sensor) {
     // Basis change b (sensor axes -> SteamVR axes):
     //   sensor +X (forward) -> SteamVR -Z (forward)
@@ -118,11 +148,24 @@ TrackerPoseList ConvertSkeletonToTrackerPoses(const Skeleton &skeleton, const Ve
     trackerPoses.reserve(count);
 
     for (std::size_t index = 0; index < count; ++index) {
-        const Vector3 &position = ResolveEndpoint(index, skeleton, headPosition, endpoints, states);
+        const Vector3 &endpoint = ResolveEndpoint(index, skeleton, headPosition, endpoints, states);
+
+        // Shift the reported pose from the bone endpoint to where the tracker is
+        // actually strapped on the body. The mount offset is expressed in the
+        // bone's local frame, so rotate it by the bone tilt before adding.
+        const Bone &bone = skeleton[index];
+        const MountOffset mount = MountOffsetForTracker(bone.trackerName);
+        const Vector3 mountWorld = Rotate(bone.joint.tilt, mount.position);
+        const Vector3 position = {
+            endpoint.x + mountWorld.x,
+            endpoint.y + mountWorld.y,
+            endpoint.z + mountWorld.z,
+        };
+        const Quaternion rotation = Multiply(bone.joint.tilt, mount.rotation);
 
         TrackerPose trackerPose = {};
-        trackerPose.trackerName = skeleton[index].trackerName;
-        trackerPose.pose = ToDriverPose(position, skeleton[index].joint.tilt);
+        trackerPose.trackerName = bone.trackerName;
+        trackerPose.pose = ToDriverPose(position, rotation);
         trackerPoses.push_back(trackerPose);
     }
 

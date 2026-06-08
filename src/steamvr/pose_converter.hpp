@@ -47,8 +47,8 @@ struct TrackerDefinition {
 };
 
 inline constexpr std::array<TrackerDefinition, 6> kTrackerDefinitions = {{
-    {"waist", "MYTRACKER_WAIST"},
     {"chest", "MYTRACKER_CHEST"},
+    {"waist", "MYTRACKER_WAIST"},
     {"left_knee", "MYTRACKER_LEFT_KNEE"},
     {"right_knee", "MYTRACKER_RIGHT_KNEE"},
     {"left_foot", "MYTRACKER_LEFT_FOOT"},
@@ -65,13 +65,55 @@ struct TrackerAssignment {
 };
 
 inline constexpr std::array<TrackerAssignment, 6> kTrackerAssignments = {{
-    {0x00000001, "waist"},
     {0xEBAE8F5C, "chest"},
+    {0x00000001, "waist"},
     {0x00000003, "left_knee"},
     {0x00000004, "right_knee"},
     {0x00000005, "left_foot"},
     {0x00000006, "right_foot"},
 }};
+
+// Resolved mounting offset applied on top of the bone pose: `position` is the
+// tracker position relative to the bone's lower endpoint in the bone's local
+// frame (same axes as SteamVR when the bone is upright: +X right, +Y up,
+// +Z back), in metres; `rotation` is the tracker orientation relative to the
+// bone tilt.
+struct MountOffset {
+    Vector3 position;
+    Quaternion rotation;
+};
+
+// Fixed mounting pose for a tracker, authored in human-friendly units: a metre
+// position offset plus Euler angles in degrees. Rotations are applied yaw, then
+// pitch, then roll (Multiply(yaw, Multiply(pitch, roll))) about the bone-local
+// axes described on MountOffset.
+struct TrackerMount {
+    std::string_view trackerName;
+    Vector3 position;
+    double pitchDeg;  // about +X (right): tilt forward / back
+    double yawDeg;    // about +Y (up): turn left / right
+    double rollDeg;   // about +Z (back): lean sideways
+};
+
+// Fixed mounting poses for now — measure these on the real rig and replace the
+// placeholders below. A `trackerName` must match one of kTrackerDefinitions.
+inline constexpr std::array<TrackerMount, 6> kTrackerMounts = {{
+    {"chest",      {0.0, 0.0, 0.0}, 0.0, 0.0, 0.0},
+    {"waist",      {0.0, 0.0, 0.0}, 0.0, 0.0, 0.0},
+    {"left_knee",  {0.0, 0.0, 0.0}, 0.0, 0.0, 0.0},
+    {"right_knee", {0.0, 0.0, 0.0}, 0.0, 0.0, 0.0},
+    {"left_foot",  {0.0, 0.0, 0.0}, 0.0, 0.0, 0.0},
+    {"right_foot", {0.0, 0.0, 0.0}, 0.0, 0.0, 0.0},
+}};
+
+// Builds a quaternion from Euler angles in degrees about the bone-local axes
+// (pitch about +X, yaw about +Y, roll about +Z), applied yaw -> pitch -> roll.
+Quaternion QuaternionFromEuler(double pitchDeg, double yawDeg, double rollDeg);
+
+// Looks up the mounting offset for a tracker and converts its Euler angles to a
+// quaternion; returns a zero/identity offset (no shift) when the name has no
+// entry in kTrackerMounts.
+MountOffset MountOffsetForTracker(std::string_view trackerName);
 
 struct TrackerPose {
     std::string_view trackerName;
