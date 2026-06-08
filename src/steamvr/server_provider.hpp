@@ -33,6 +33,11 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     bool UpdateTrackerBatteryCharge(std::string_view name, float charge);
     bool ApplySkeletonPose(const pose_converter::Skeleton &skeleton, const pose_converter::Vector3 &headPosition);
 
+    // Captures a yaw offset for every tracker that has data so they all face the
+    // HMD's current heading. The offset is applied before the mounting offsets.
+    // Not wired to any trigger yet — call this to perform a reset.
+    void ResetYaw();
+
   private:
     TrackerDevice *FindTracker(std::string_view name);
 
@@ -45,6 +50,8 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     // Latest orientation reported for a tracker over serial.
     struct TrackerInput {
         pose_converter::Quaternion orientation;
+        // World-frame yaw offset captured by the last ResetYaw; identity until then.
+        pose_converter::Quaternion yawCorrection;
         bool hasData = false;
     };
 

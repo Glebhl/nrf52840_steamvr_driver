@@ -1,5 +1,6 @@
 #include "server_provider.hpp"
 
+#include <cmath>
 #include <string>
 
 namespace {
@@ -22,6 +23,50 @@ bool TryGetHeadPosition(pose_converter::Vector3 &headPosition) {
         transform.m[1][3],
         transform.m[2][3],
     };
+    return true;
+}
+
+// Rotation part of a SteamVR pose matrix as a quaternion (standard trace method).
+pose_converter::Quaternion HmdMatrixToQuaternion(const vr::HmdMatrix34_t &m) {
+    pose_converter::Quaternion q;
+    const double trace = m.m[0][0] + m.m[1][1] + m.m[2][2];
+    if (trace > 0.0) {
+        const double s = std::sqrt(trace + 1.0) * 2.0; // s = 4 * q.w
+        q.w = 0.25 * s;
+        q.x = (m.m[2][1] - m.m[1][2]) / s;
+        q.y = (m.m[0][2] - m.m[2][0]) / s;
+        q.z = (m.m[1][0] - m.m[0][1]) / s;
+    } else if (m.m[0][0] > m.m[1][1] && m.m[0][0] > m.m[2][2]) {
+        const double s = std::sqrt(1.0 + m.m[0][0] - m.m[1][1] - m.m[2][2]) * 2.0; // s = 4 * q.x
+        q.w = (m.m[2][1] - m.m[1][2]) / s;
+        q.x = 0.25 * s;
+        q.y = (m.m[0][1] + m.m[1][0]) / s;
+        q.z = (m.m[0][2] + m.m[2][0]) / s;
+    } else if (m.m[1][1] > m.m[2][2]) {
+        const double s = std::sqrt(1.0 + m.m[1][1] - m.m[0][0] - m.m[2][2]) * 2.0; // s = 4 * q.y
+        q.w = (m.m[0][2] - m.m[2][0]) / s;
+        q.x = (m.m[0][1] + m.m[1][0]) / s;
+        q.y = 0.25 * s;
+        q.z = (m.m[1][2] + m.m[2][1]) / s;
+    } else {
+        const double s = std::sqrt(1.0 + m.m[2][2] - m.m[0][0] - m.m[1][1]) * 2.0; // s = 4 * q.z
+        q.w = (m.m[1][0] - m.m[0][1]) / s;
+        q.x = (m.m[0][2] + m.m[2][0]) / s;
+        q.y = (m.m[1][2] + m.m[2][1]) / s;
+        q.z = 0.25 * s;
+    }
+    return q;
+}
+
+bool TryGetHeadOrientation(pose_converter::Quaternion &orientation) {
+    vr::TrackedDevicePose_t headPose = {};
+    vr::VRServerDriverHost()->GetRawTrackedDevicePoses(0.0f, &headPose, 1);
+
+    if (!headPose.bDeviceIsConnected || !headPose.bPoseIsValid) {
+        return false;
+    }
+
+    orientation = HmdMatrixToQuaternion(headPose.mDeviceToAbsoluteTracking);
     return true;
 }
 } // namespace
@@ -213,14 +258,35 @@ void ServerProvider::OnSerialPacket(const serial::RadioPacket &packet) {
     input.hasData = true;
 }
 
+void ServerProvider::ResetYaw() {
+    // Sample the HMD heading, then offset every tracker's yaw so its corrected
+    // heading matches it. Correction is computed from the raw orientation, so a
+    // reset overrides any previous one.
+    pose_converter::Quaternion hmdOrientation;
+    if (!TryGetHeadOrientation(hmdOrientation)) {
+        return;
+    }
+    const double hmdYaw = pose_converter::YawAngleAboutUp(hmdOrientation);
+
+    std::lock_guard<std::mutex> lock(m_inputMutex);
+    for (auto &entry : m_trackerInputs) {
+        TrackerInput &input = entry.second;
+        if (!input.hasData) {
+            continue;
+        }
+        const double trackerYaw = pose_converter::YawAngleAboutUp(input.orientation);
+        input.yawCorrection = pose_converter::YawAboutUp(hmdYaw - trackerYaw);
+    }
+}
+
 void ServerProvider::UpdateSkeletonFromInputs() {
     std::lock_guard<std::mutex> lock(m_inputMutex);
 
     for (pose_converter::Bone &bone : m_skeleton) {
         const auto it = m_trackerInputs.find(bone.trackerName);
         if (it != m_trackerInputs.end() && it->second.hasData) {
-            bone.joint.tilt =
-                pose_converter::BoneTiltFromTrackerOrientation(bone.trackerName, it->second.orientation);
+            bone.joint.tilt = pose_converter::BoneTiltFromTrackerOrientation(
+                bone.trackerName, it->second.orientation, it->second.yawCorrection);
         }
     }
 }

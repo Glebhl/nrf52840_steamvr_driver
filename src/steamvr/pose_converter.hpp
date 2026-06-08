@@ -105,13 +105,25 @@ inline constexpr std::array<TrackerMount, 6> kTrackerMounts = {{
 // (pitch about +X, yaw about +Y, roll about +Z), applied yaw -> pitch -> roll.
 Quaternion QuaternionFromEuler(double pitchDeg, double yawDeg, double rollDeg);
 
+// Heading (rotation about the world up axis, +Y) of an orientation, in radians.
+// Computed from the projection of the forward axis onto the horizontal plane,
+// so it is robust to pitch / roll. Used to align tracker yaw to the HMD.
+double YawAngleAboutUp(const Quaternion &orientation);
+
+// Pure-yaw rotation about the world up axis (+Y) by the given angle in radians.
+Quaternion YawAboutUp(double yawRad);
+
 // Looks up the resolved mounting offset for a tracker; returns a zero/identity
 // offset (no shift) when the name has no entry in kTrackerMounts.
 MountOffset MountOffsetForTracker(std::string_view trackerName);
 
 // Converts the tracker's mounted orientation into the bone tilt that drives
-// skeleton endpoint positions.
-Quaternion BoneTiltFromTrackerOrientation(std::string_view trackerName, const Quaternion &trackerOrientation);
+// skeleton endpoint positions. `yawCorrection` is a world-frame yaw applied to
+// the tracker orientation before the mounting offset, so a yaw reset survives
+// the mount compensation; pass identity (the default) for no correction.
+Quaternion BoneTiltFromTrackerOrientation(std::string_view trackerName,
+                                          const Quaternion &trackerOrientation,
+                                          const Quaternion &yawCorrection = {});
 
 struct TrackerPose {
     std::string_view trackerName;

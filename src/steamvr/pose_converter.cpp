@@ -142,6 +142,18 @@ Quaternion QuaternionFromEuler(double pitchDeg, double yawDeg, double rollDeg) {
     return Multiply(yaw, Multiply(pitch, roll));
 }
 
+double YawAngleAboutUp(const Quaternion &orientation) {
+    // Project the forward axis (-Z) onto the horizontal (X-Z) plane and measure
+    // its angle about +Y. Degenerate only when forward points straight up/down.
+    const Vector3 forward = Rotate(orientation, {0.0, 0.0, -1.0});
+    return std::atan2(-forward.x, -forward.z);
+}
+
+Quaternion YawAboutUp(double yawRad) {
+    const double half = yawRad * 0.5;
+    return {std::cos(half), 0.0, std::sin(half), 0.0}; // about +Y
+}
+
 MountOffset MountOffsetForTracker(std::string_view trackerName) {
     for (const ResolvedTrackerMount &mount : ResolvedTrackerMounts()) {
         if (mount.trackerName == trackerName) {
@@ -152,9 +164,16 @@ MountOffset MountOffsetForTracker(std::string_view trackerName) {
     return {}; // unknown tracker: no shift
 }
 
-Quaternion BoneTiltFromTrackerOrientation(std::string_view trackerName, const Quaternion &trackerOrientation) {
+Quaternion BoneTiltFromTrackerOrientation(std::string_view trackerName,
+                                          const Quaternion &trackerOrientation,
+                                          const Quaternion &yawCorrection) {
+    // The yaw correction is a world-frame rotation, so it left-multiplies the
+    // orientation and is applied before the mount offset (which right-multiplies
+    // as a conjugate). Order matters: applying it after the mount would let the
+    // mount's own yaw compensate it away.
+    const Quaternion corrected = Multiply(yawCorrection, trackerOrientation);
     const MountOffset mount = MountOffsetForTracker(trackerName);
-    return Multiply(trackerOrientation, Conjugate(mount.rotation));
+    return Multiply(corrected, Conjugate(mount.rotation));
 }
 
 Quaternion SensorOrientationToSteamVr(const Quaternion &sensor) {
