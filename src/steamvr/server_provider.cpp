@@ -219,7 +219,8 @@ void ServerProvider::UpdateSkeletonFromInputs() {
     for (pose_converter::Bone &bone : m_skeleton) {
         const auto it = m_trackerInputs.find(bone.trackerName);
         if (it != m_trackerInputs.end() && it->second.hasData) {
-            bone.joint.tilt = it->second.orientation;
+            bone.joint.tilt =
+                pose_converter::BoneTiltFromTrackerOrientation(bone.trackerName, it->second.orientation);
         }
     }
 }

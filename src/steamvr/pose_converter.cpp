@@ -30,6 +30,10 @@ Quaternion Multiply(const Quaternion &a, const Quaternion &b) {
     };
 }
 
+Quaternion Conjugate(const Quaternion &q) {
+    return {q.w, -q.x, -q.y, -q.z};
+}
+
 Vector3 Rotate(const Quaternion &q, const Vector3 &v) {
     const double tx = 2.0 * (q.y * v.z - q.z * v.y);
     const double ty = 2.0 * (q.z * v.x - q.x * v.z);
@@ -94,6 +98,31 @@ vr::DriverPose_t ToDriverPose(const Vector3 &position, const Quaternion &rotatio
     return pose;
 }
 
+struct ResolvedTrackerMount {
+    std::string_view trackerName;
+    MountOffset offset;
+};
+
+std::array<ResolvedTrackerMount, kTrackerMounts.size()> BuildResolvedTrackerMounts() {
+    std::array<ResolvedTrackerMount, kTrackerMounts.size()> mounts = {};
+
+    for (std::size_t index = 0; index < kTrackerMounts.size(); ++index) {
+        const TrackerMount &mount = kTrackerMounts[index];
+        mounts[index] = {
+            mount.trackerName,
+            {QuaternionFromEuler(mount.pitchDeg, mount.yawDeg, mount.rollDeg)},
+        };
+    }
+
+    return mounts;
+}
+
+const std::array<ResolvedTrackerMount, kTrackerMounts.size()> &ResolvedTrackerMounts() {
+    static const std::array<ResolvedTrackerMount, kTrackerMounts.size()> mounts =
+        BuildResolvedTrackerMounts();
+    return mounts;
+}
+
 } // namespace
 
 Quaternion QuaternionFromEuler(double pitchDeg, double yawDeg, double rollDeg) {
@@ -114,14 +143,18 @@ Quaternion QuaternionFromEuler(double pitchDeg, double yawDeg, double rollDeg) {
 }
 
 MountOffset MountOffsetForTracker(std::string_view trackerName) {
-    for (const TrackerMount &mount : kTrackerMounts) {
+    for (const ResolvedTrackerMount &mount : ResolvedTrackerMounts()) {
         if (mount.trackerName == trackerName) {
-            return {mount.position,
-                    QuaternionFromEuler(mount.pitchDeg, mount.yawDeg, mount.rollDeg)};
+            return mount.offset;
         }
     }
 
     return {}; // unknown tracker: no shift
+}
+
+Quaternion BoneTiltFromTrackerOrientation(std::string_view trackerName, const Quaternion &trackerOrientation) {
+    const MountOffset mount = MountOffsetForTracker(trackerName);
+    return Multiply(trackerOrientation, Conjugate(mount.rotation));
 }
 
 Quaternion SensorOrientationToSteamVr(const Quaternion &sensor) {
@@ -149,23 +182,11 @@ TrackerPoseList ConvertSkeletonToTrackerPoses(const Skeleton &skeleton, const Ve
 
     for (std::size_t index = 0; index < count; ++index) {
         const Vector3 &endpoint = ResolveEndpoint(index, skeleton, headPosition, endpoints, states);
-
-        // Shift the reported pose from the bone endpoint to where the tracker is
-        // actually strapped on the body. The mount offset is expressed in the
-        // bone's local frame, so rotate it by the bone tilt before adding.
         const Bone &bone = skeleton[index];
-        const MountOffset mount = MountOffsetForTracker(bone.trackerName);
-        const Vector3 mountWorld = Rotate(bone.joint.tilt, mount.position);
-        const Vector3 position = {
-            endpoint.x + mountWorld.x,
-            endpoint.y + mountWorld.y,
-            endpoint.z + mountWorld.z,
-        };
-        const Quaternion rotation = Multiply(bone.joint.tilt, mount.rotation);
 
         TrackerPose trackerPose = {};
         trackerPose.trackerName = bone.trackerName;
-        trackerPose.pose = ToDriverPose(position, rotation);
+        trackerPose.pose = ToDriverPose(endpoint, bone.joint.tilt);
         trackerPoses.push_back(trackerPose);
     }
 
