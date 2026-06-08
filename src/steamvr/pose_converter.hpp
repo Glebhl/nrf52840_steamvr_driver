@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
 #include <vector>
 
@@ -54,12 +55,36 @@ inline constexpr std::array<TrackerDefinition, 6> kTrackerDefinitions = {{
     {"right_foot", "MYTRACKER_RIGHT_FOOT"},
 }};
 
+// Maps a transmitter's hardware id (RadioPacket::devId) to the skeleton tracker
+// it drives. For now assignments are fixed at compile time; replace each
+// placeholder devId with the id printed by the corresponding physical board.
+// A `trackerName` must match one of kTrackerDefinitions above.
+struct TrackerAssignment {
+    uint32_t devId;
+    std::string_view trackerName;
+};
+
+inline constexpr std::array<TrackerAssignment, 6> kTrackerAssignments = {{
+    {0x00000001, "waist"},
+    {0xEBAE8F5C, "chest"},
+    {0x00000003, "left_knee"},
+    {0x00000004, "right_knee"},
+    {0x00000005, "left_foot"},
+    {0x00000006, "right_foot"},
+}};
+
 struct TrackerPose {
     std::string_view trackerName;
     vr::DriverPose_t pose;
 };
 
 using TrackerPoseList = std::vector<TrackerPose>;
+
+// Converts a tracker's fused orientation from the transmitter's body frame
+// (X forward, Y right, Z down — aerospace/NED style) into SteamVR's frame
+// (X right, Y up, Z back). Without this the rotation axes come out permuted
+// and inverted (yaw looks like roll, pitch flipped, etc.).
+Quaternion SensorOrientationToSteamVr(const Quaternion &sensor);
 
 // Resolves a tracker pose for every bone using tilts
 TrackerPoseList ConvertSkeletonToTrackerPoses(const Skeleton &skeleton, const Vector3 &headPosition);

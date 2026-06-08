@@ -3,9 +3,13 @@
 #include <openvr_driver.h>
 
 #include <memory>
+#include <mutex>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
+#include "../serial/serial_packet.hpp"
+#include "../serial/serial_reader.hpp"
 #include "pose_converter.hpp"
 #include "tracker_device.hpp"
 
@@ -32,6 +36,22 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
   private:
     TrackerDevice *FindTracker(std::string_view name);
 
+    // Called by the serial reader thread for every decoded radio packet.
+    void OnSerialPacket(const serial::RadioPacket &packet);
+
+    // Copies the latest tracker orientations into the skeleton's bone tilts.
+    void UpdateSkeletonFromInputs();
+
+    // Latest orientation reported for a tracker over serial.
+    struct TrackerInput {
+        pose_converter::Quaternion orientation;
+        bool hasData = false;
+    };
+
     std::vector<std::unique_ptr<TrackerDevice>> m_trackers;
     pose_converter::Skeleton m_skeleton;
+
+    std::unique_ptr<serial::SerialReader> m_serialReader;
+    std::mutex m_inputMutex;
+    std::unordered_map<std::string_view, TrackerInput> m_trackerInputs;
 };

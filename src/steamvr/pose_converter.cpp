@@ -18,6 +18,16 @@ vr::HmdQuaternion_t IdentityQuaternion() {
     return q;
 }
 
+// Hamilton quaternion product a * b.
+Quaternion Multiply(const Quaternion &a, const Quaternion &b) {
+    return {
+        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+    };
+}
+
 Vector3 Rotate(const Quaternion &q, const Vector3 &v) {
     const double tx = 2.0 * (q.y * v.z - q.z * v.y);
     const double ty = 2.0 * (q.z * v.x - q.x * v.z);
@@ -83,6 +93,18 @@ vr::DriverPose_t ToDriverPose(const Vector3 &position, const Quaternion &rotatio
 }
 
 } // namespace
+
+Quaternion SensorOrientationToSteamVr(const Quaternion &sensor) {
+    // Basis change b (sensor axes -> SteamVR axes):
+    //   sensor +X (forward) -> SteamVR -Z (forward)
+    //   sensor +Y (right)   -> SteamVR +X (right)
+    //   sensor +Z (down)    -> SteamVR -Y (down)
+    // Re-expressing the rotation in the new basis is the similarity transform
+    // q' = b * q * conj(b).
+    constexpr Quaternion kBasis = {0.5, 0.5, 0.5, -0.5};
+    constexpr Quaternion kBasisConj = {0.5, -0.5, -0.5, 0.5};
+    return Multiply(Multiply(kBasis, sensor), kBasisConj);
+}
 
 TrackerPoseList ConvertSkeletonToTrackerPoses(const Skeleton &skeleton, const Vector3 &headPosition) {
     const std::size_t count = skeleton.size();

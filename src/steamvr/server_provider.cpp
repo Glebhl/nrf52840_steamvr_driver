@@ -3,6 +3,11 @@
 #include <string>
 
 namespace {
+// Serial link to the receiver dongle. Adjust the port to match the dongle's
+// COM port; the baud must match the receiver firmware (RX_SERIAL_BAUD).
+constexpr const char *kSerialPort = "COM16";
+constexpr unsigned int kSerialBaud = 921600;
+
 bool TryGetHeadPosition(pose_converter::Vector3 &headPosition) {
     vr::TrackedDevicePose_t headPose = {};
     vr::VRServerDriverHost()->GetRawTrackedDevicePoses(0.0f, &headPose, 1);
@@ -67,11 +72,26 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
         {"right_foot", 0.5, kRightKnee, {kUpright, {}}},
     };
 
+    // Bridge the receiver dongle's serial stream into the trackers. If the port
+    // can't be opened we still load — the trackers just hold their stub pose.
+    m_serialReader = std::make_unique<serial::SerialReader>(
+        kSerialPort, kSerialBaud,
+        [this](const serial::RadioPacket &packet) { OnSerialPacket(packet); });
+
+    if (m_serialReader->Start()) {
+        vr::VRDriverLog()->Log("mytracker: serial reader started");
+    } else {
+        vr::VRDriverLog()->Log("mytracker: failed to open serial port; trackers will not move");
+    }
+
     return vr::VRInitError_None;
 }
 
 void ServerProvider::Cleanup() {
     vr::VRDriverLog()->Log("mytracker: Cleanup");
+
+    // Stop the reader first so no packet callback fires during teardown.
+    m_serialReader.reset();
 
     for (const std::unique_ptr<TrackerDevice> &tracker : m_trackers) {
         tracker->Deactivate();
@@ -85,6 +105,8 @@ const char *const *ServerProvider::GetInterfaceVersions() {
 }
 
 void ServerProvider::RunFrame() {
+    UpdateSkeletonFromInputs();
+
     pose_converter::Vector3 headPosition;
     if (TryGetHeadPosition(headPosition)) {
         // TODO: handle the case where not all trackers were applied.
@@ -156,6 +178,50 @@ bool ServerProvider::ApplySkeletonPose(const pose_converter::Skeleton &skeleton,
     }
 
     return appliedAllTrackers;
+}
+
+void ServerProvider::OnSerialPacket(const serial::RadioPacket &packet) {
+    // Resolve which tracker this transmitter drives (fixed assignment for now).
+    std::string_view trackerName;
+    for (const pose_converter::TrackerAssignment &assignment : pose_converter::kTrackerAssignments) {
+        if (assignment.devId == packet.devId) {
+            trackerName = assignment.trackerName;
+            break;
+        }
+    }
+    if (trackerName.empty()) {
+        return; // unknown transmitter
+    }
+
+    // Only orientation packets feed the skeleton today. Other payload types
+    // (e.g. a battery-only packet) will be dispatched from here later.
+    if (!packet.Has(serial::kFlagQuat)) {
+        return;
+    }
+
+    // The transmitter reports orientation in its body frame (X forward, Y right,
+    // Z down); convert it into SteamVR's frame before it drives a bone.
+    const pose_converter::Quaternion sensorOrientation = {
+        packet.quat[0], packet.quat[1], packet.quat[2], packet.quat[3],
+    };
+    const pose_converter::Quaternion orientation =
+        pose_converter::SensorOrientationToSteamVr(sensorOrientation);
+
+    std::lock_guard<std::mutex> lock(m_inputMutex);
+    TrackerInput &input = m_trackerInputs[trackerName];
+    input.orientation = orientation;
+    input.hasData = true;
+}
+
+void ServerProvider::UpdateSkeletonFromInputs() {
+    std::lock_guard<std::mutex> lock(m_inputMutex);
+
+    for (pose_converter::Bone &bone : m_skeleton) {
+        const auto it = m_trackerInputs.find(bone.trackerName);
+        if (it != m_trackerInputs.end() && it->second.hasData) {
+            bone.joint.tilt = it->second.orientation;
+        }
+    }
 }
 
 TrackerDevice *ServerProvider::FindTracker(std::string_view name) {

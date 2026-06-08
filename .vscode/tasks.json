@@ -10,6 +10,7 @@
         "-shared",
         "-Iinclude",
         "src/steamvr/*.cpp",
+        "src/serial/*.cpp",
         "-o",
         "driver_mytracker.dll"
       ],

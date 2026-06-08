@@ -34,7 +34,7 @@ has a VS Code Built Task [`.vscode/tasks.json`](.vscode/tasks.json).
 
 Or compile with this command:
 ```bash
-g++ -std=c++20 -shared -Iinclude src/steamvr/*.cpp -o driver_mytracker.dll
+g++ -std=c++20 -shared -Iinclude src/steamvr/*.cpp src/serial/*.cpp -o driver_mytracker.dll
 ```
 
 The only dependency is the OpenVR driver header
