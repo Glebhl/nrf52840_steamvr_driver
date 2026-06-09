@@ -11,6 +11,7 @@
         "-Iinclude",
         "src/steamvr/*.cpp",
         "src/serial/*.cpp",
+        "src/filters/*.cpp",
         "-o",
         "driver_mytracker.dll"
       ],

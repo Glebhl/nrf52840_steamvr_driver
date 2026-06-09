@@ -8,6 +8,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "../filters/mount_offset_filter.hpp"
+#include "../filters/yaw_correction_filter.hpp"
 #include "../serial/serial_packet.hpp"
 #include "../serial/serial_reader.hpp"
 #include "pose_converter.hpp"
@@ -44,19 +46,22 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     // Called by the serial reader thread for every decoded radio packet.
     void OnSerialPacket(const serial::RadioPacket &packet);
 
-    // Copies the latest tracker orientations into the skeleton's bone tilts.
+    // Copies the latest raw tracker orientations into the skeleton's bone tilts.
+    // The filter pipeline in RunFrame then refines them in place.
     void UpdateSkeletonFromInputs();
 
-    // Latest orientation reported for a tracker over serial.
+    // Latest raw orientation reported for a tracker over serial.
     struct TrackerInput {
         pose_converter::Quaternion orientation;
-        // World-frame yaw offset captured by the last ResetYaw; identity until then.
-        pose_converter::Quaternion yawCorrection;
         bool hasData = false;
     };
 
     std::vector<std::unique_ptr<TrackerDevice>> m_trackers;
     pose_converter::Skeleton m_skeleton;
+
+    // Skeleton processing pipeline, applied in order each frame.
+    filters::YawCorrectionFilter m_yawCorrectionFilter;
+    filters::MountOffsetFilter m_mountOffsetFilter;
 
     std::unique_ptr<serial::SerialReader> m_serialReader;
     std::mutex m_inputMutex;

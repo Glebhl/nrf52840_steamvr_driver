@@ -152,6 +152,11 @@ const char *const *ServerProvider::GetInterfaceVersions() {
 void ServerProvider::RunFrame() {
     UpdateSkeletonFromInputs();
 
+    // Filter pipeline: the raw skeleton flows through each stage in order, every
+    // filter refining the bone tilts in place before the next one runs.
+    m_yawCorrectionFilter.Apply(m_skeleton);
+    m_mountOffsetFilter.Apply(m_skeleton);
+
     pose_converter::Vector3 headPosition;
     if (TryGetHeadPosition(headPosition)) {
         // TODO: handle the case where not all trackers were applied.
@@ -259,9 +264,8 @@ void ServerProvider::OnSerialPacket(const serial::RadioPacket &packet) {
 }
 
 void ServerProvider::ResetYaw() {
-    // Sample the HMD heading, then offset every tracker's yaw so its corrected
-    // heading matches it. Correction is computed from the raw orientation, so a
-    // reset overrides any previous one.
+    // Sample the HMD heading, then hand each tracker's current raw orientation to
+    // the yaw filter so it can capture a correction that faces them that way.
     pose_converter::Quaternion hmdOrientation;
     if (!TryGetHeadOrientation(hmdOrientation)) {
         return;
@@ -269,13 +273,11 @@ void ServerProvider::ResetYaw() {
     const double hmdYaw = pose_converter::YawAngleAboutUp(hmdOrientation);
 
     std::lock_guard<std::mutex> lock(m_inputMutex);
-    for (auto &entry : m_trackerInputs) {
-        TrackerInput &input = entry.second;
-        if (!input.hasData) {
+    for (const auto &entry : m_trackerInputs) {
+        if (!entry.second.hasData) {
             continue;
         }
-        const double trackerYaw = pose_converter::YawAngleAboutUp(input.orientation);
-        input.yawCorrection = pose_converter::YawAboutUp(hmdYaw - trackerYaw);
+        m_yawCorrectionFilter.CaptureReference(entry.first, entry.second.orientation, hmdYaw);
     }
 }
 
@@ -285,8 +287,7 @@ void ServerProvider::UpdateSkeletonFromInputs() {
     for (pose_converter::Bone &bone : m_skeleton) {
         const auto it = m_trackerInputs.find(bone.trackerName);
         if (it != m_trackerInputs.end() && it->second.hasData) {
-            bone.joint.tilt = pose_converter::BoneTiltFromTrackerOrientation(
-                bone.trackerName, it->second.orientation, it->second.yawCorrection);
+            bone.joint.tilt = it->second.orientation; // raw; refined by the filter pipeline
         }
     }
 }

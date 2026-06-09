@@ -20,20 +20,6 @@ vr::HmdQuaternion_t IdentityQuaternion() {
     return q;
 }
 
-// Hamilton quaternion product a * b.
-Quaternion Multiply(const Quaternion &a, const Quaternion &b) {
-    return {
-        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
-        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-    };
-}
-
-Quaternion Conjugate(const Quaternion &q) {
-    return {q.w, -q.x, -q.y, -q.z};
-}
-
 Vector3 Rotate(const Quaternion &q, const Vector3 &v) {
     const double tx = 2.0 * (q.y * v.z - q.z * v.y);
     const double ty = 2.0 * (q.z * v.x - q.x * v.z);
@@ -98,32 +84,20 @@ vr::DriverPose_t ToDriverPose(const Vector3 &position, const Quaternion &rotatio
     return pose;
 }
 
-struct ResolvedTrackerMount {
-    std::string_view trackerName;
-    MountOffset offset;
-};
-
-std::array<ResolvedTrackerMount, kTrackerMounts.size()> BuildResolvedTrackerMounts() {
-    std::array<ResolvedTrackerMount, kTrackerMounts.size()> mounts = {};
-
-    for (std::size_t index = 0; index < kTrackerMounts.size(); ++index) {
-        const TrackerMount &mount = kTrackerMounts[index];
-        mounts[index] = {
-            mount.trackerName,
-            {QuaternionFromEuler(mount.pitchDeg, mount.yawDeg, mount.rollDeg)},
-        };
-    }
-
-    return mounts;
-}
-
-const std::array<ResolvedTrackerMount, kTrackerMounts.size()> &ResolvedTrackerMounts() {
-    static const std::array<ResolvedTrackerMount, kTrackerMounts.size()> mounts =
-        BuildResolvedTrackerMounts();
-    return mounts;
-}
-
 } // namespace
+
+Quaternion Multiply(const Quaternion &a, const Quaternion &b) {
+    return {
+        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+    };
+}
+
+Quaternion Conjugate(const Quaternion &q) {
+    return {q.w, -q.x, -q.y, -q.z};
+}
 
 Quaternion QuaternionFromEuler(double pitchDeg, double yawDeg, double rollDeg) {
     constexpr double kDegToRad = 3.14159265358979323846 / 180.0;
@@ -152,28 +126,6 @@ double YawAngleAboutUp(const Quaternion &orientation) {
 Quaternion YawAboutUp(double yawRad) {
     const double half = yawRad * 0.5;
     return {std::cos(half), 0.0, std::sin(half), 0.0}; // about +Y
-}
-
-MountOffset MountOffsetForTracker(std::string_view trackerName) {
-    for (const ResolvedTrackerMount &mount : ResolvedTrackerMounts()) {
-        if (mount.trackerName == trackerName) {
-            return mount.offset;
-        }
-    }
-
-    return {}; // unknown tracker: no shift
-}
-
-Quaternion BoneTiltFromTrackerOrientation(std::string_view trackerName,
-                                          const Quaternion &trackerOrientation,
-                                          const Quaternion &yawCorrection) {
-    // The yaw correction is a world-frame rotation, so it left-multiplies the
-    // orientation and is applied before the mount offset (which right-multiplies
-    // as a conjugate). Order matters: applying it after the mount would let the
-    // mount's own yaw compensate it away.
-    const Quaternion corrected = Multiply(yawCorrection, trackerOrientation);
-    const MountOffset mount = MountOffsetForTracker(trackerName);
-    return Multiply(corrected, Conjugate(mount.rotation));
 }
 
 Quaternion SensorOrientationToSteamVr(const Quaternion &sensor) {
