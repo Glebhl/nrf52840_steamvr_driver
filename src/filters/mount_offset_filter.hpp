@@ -9,8 +9,8 @@ namespace filters {
 
 // Removes the fixed rotation between a tracker's casing and the bone it is
 // strapped to, so the resulting bone tilt reflects the limb rather than how the
-// tracker happens to be mounted. The per-tracker mounting rotations are fixed
-// configuration owned entirely by this filter (see mount_offset_filter.cpp).
+// tracker happens to be mounted. The per-tracker mounting rotations come from
+// the loaded config.
 class MountOffsetFilter : public ISkeletonFilter {
   public:
     void Apply(pose_converter::Skeleton &skeleton) override;
