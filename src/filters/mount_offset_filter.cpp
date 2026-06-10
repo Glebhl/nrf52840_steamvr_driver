@@ -7,7 +7,7 @@
 namespace filters {
 namespace {
 
-std::unordered_map<std::string, pose_converter::Quaternion> trackerMounts; 
+std::unordered_map<std::string_view, pose_converter::Quaternion> trackerMounts; 
 
 void loadTrackerMounts() {
     for (const config::TrackerConfig &tracker : config::get().trackers) {
@@ -19,7 +19,7 @@ void loadTrackerMounts() {
 } // namespace
 
 pose_converter::Quaternion MountOffsetFilter::MountRotationFor(std::string_view trackerName) {
-    const auto mount = trackerMounts.find(std::string(trackerName));
+    const auto mount = trackerMounts.find(trackerName);
     if (mount != trackerMounts.end()) {
         return mount->second;
     }
