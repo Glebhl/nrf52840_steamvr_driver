@@ -1,45 +1,128 @@
 #pragma once
 
 #include <json.hpp>
+#include <optional>
 #include <string>
-#include <string_view>
+#include <vector>
 
 namespace config {
 
-class JsonConfig {
-public:
-    explicit JsonConfig(std::string relativePath);
+using json = nlohmann::json;
 
-    bool Load();
-    bool Save() const;
-
-    template <typename T>
-    T Get(std::string_view key, const T &defaultValue) const {
-        const nlohmann::json *value = Find(key);
-        if (!value) return defaultValue;
-        try {
-            return value->get<T>();
-        } catch (const nlohmann::json::exception &) {
-            return defaultValue;
-        }
-    }
-
-    template <typename T>
-    bool Set(std::string_view key, const T &value) {
-        nlohmann::json *target = FindOrCreate(key);
-        if (!target) return false;
-        *target = value;
-        return true;
-    }
-
-private:
-    static std::vector<std::string> SplitKey(std::string_view key);
-
-    const nlohmann::json *Find(std::string_view key) const;
-    nlohmann::json      *FindOrCreate(std::string_view key);
-
-    std::string    m_relativePath;
-    nlohmann::json m_data = nlohmann::json::object();
+struct SerialConfig {
+    std::string port;
+    int baudRate;
 };
+
+inline void from_json(const json &j, SerialConfig &s) {
+    s.port = j.at("port").get<std::string>();
+    s.baudRate = j.at("baudRate").get<int>();
+}
+
+inline void to_json(json &j, const SerialConfig &s) {
+    j = json{
+        {"port", s.port},
+        {"baudRate", s.baudRate},
+    };
+}
+
+struct MountOffsetDeg {
+    double pitch;
+    double yaw;
+    double roll;
+};
+
+inline void from_json(const json &j, MountOffsetDeg &m) {
+    m.pitch = j.at("pitch").get<double>();
+    m.yaw = j.at("yaw").get<double>();
+    m.roll = j.at("roll").get<double>();
+}
+
+inline void to_json(json &j, const MountOffsetDeg &m) {
+    j = json{
+        {"pitch", m.pitch},
+        {"yaw", m.yaw},
+        {"roll", m.roll},
+    };
+}
+
+struct TrackerConfig {
+    std::string name;
+    std::string serialNumber;
+    std::string devId;
+    MountOffsetDeg mountOffsetDeg;
+};
+
+inline void from_json(const json &j, TrackerConfig &t) {
+    t.name = j.at("name").get<std::string>();
+    t.serialNumber = j.at("serialNumber").get<std::string>();
+    t.devId = j.at("devId").get<std::string>();
+    t.mountOffsetDeg = j.at("mountOffsetDeg").get<MountOffsetDeg>();
+}
+
+inline void to_json(json &j, const TrackerConfig &t) {
+    j = json{
+        {"name", t.name},
+        {"serialNumber", t.serialNumber},
+        {"devId", t.devId},
+        {"mountOffsetDeg", t.mountOffsetDeg},
+    };
+}
+
+struct SkeletonPart {
+    std::string trackerName;
+    double length;
+    std::optional<std::string> parent;
+};
+
+inline void from_json(const json &j, SkeletonPart &s) {
+    s.trackerName = j.at("trackerName").get<std::string>();
+    s.length = j.at("length").get<double>();
+
+    const auto parent = j.find("parent");
+    if (parent != j.end() && !parent->is_null()) {
+        s.parent = parent->get<std::string>();
+    } else {
+        s.parent = std::nullopt;
+    }
+}
+
+inline void to_json(json &j, const SkeletonPart &s) {
+    j = json{
+        {"trackerName", s.trackerName},
+        {"length", s.length},
+    };
+
+    if (s.parent) {
+        j["parent"] = *s.parent;
+    } else {
+        j["parent"] = nullptr;
+    }
+}
+
+struct Config {
+    SerialConfig serial;
+    std::vector<TrackerConfig> trackers;
+    std::vector<SkeletonPart> skeleton;
+};
+
+inline void from_json(const json &j, Config &c) {
+    c.serial = j.at("serial").get<SerialConfig>();
+    c.trackers = j.at("trackers").get<std::vector<TrackerConfig>>();
+    c.skeleton = j.at("skeleton").get<std::vector<SkeletonPart>>();
+}
+
+inline void to_json(json &j, const Config &c) {
+    j = json{
+        {"serial", c.serial},
+        {"trackers", c.trackers},
+        {"skeleton", c.skeleton},
+    };
+}
+
+void load(const std::string &path);
+void save(const std::string &path);
+
+Config &get();
 
 } // namespace config
