@@ -2,10 +2,10 @@
 
 #include <openvr_driver.h>
 
+#include <array>
 #include <memory>
 #include <mutex>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 #include "../filters/mount_offset_filter.hpp"
@@ -42,6 +42,7 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
 
   private:
     TrackerDevice *FindTracker(std::string_view name);
+    TrackerDevice *TrackerAt(pose_converter::TrackerIndex index);
 
     // Called by the serial reader thread for every decoded radio packet.
     void OnSerialPacket(const serial::RadioPacket &packet);
@@ -65,5 +66,5 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
 
     std::unique_ptr<serial::SerialReader> m_serialReader;
     std::mutex m_inputMutex;
-    std::unordered_map<std::string_view, TrackerInput> m_trackerInputs;
+    std::array<TrackerInput, pose_converter::kTrackerCount> m_trackerInputs;
 };

@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -28,11 +29,14 @@ struct SkeletonJoint {
     Vector3 angularVelocity;  // for future use
 };
 
+using TrackerIndex = std::size_t;
+
 // A marking for a root bone
 inline constexpr std::size_t kNoParent = static_cast<std::size_t>(-1);
+inline constexpr TrackerIndex kInvalidTrackerIndex = static_cast<TrackerIndex>(-1);
 
 struct Bone {
-    std::string_view trackerName;
+    TrackerIndex trackerIndex = kInvalidTrackerIndex;
     double length = 0.0;
     std::size_t parentIndex = kNoParent;
     SkeletonJoint joint;
@@ -43,34 +47,30 @@ using Skeleton = std::vector<Bone>;
 
 struct TrackerDefinition {
     const char *name;
-    const char *serialNumber;
 };
 
 inline constexpr std::array<TrackerDefinition, 6> kTrackerDefinitions = {{
-    {"chest", "MYTRACKER_CHEST"},
-    {"waist", "MYTRACKER_WAIST"},
-    {"left_knee", "MYTRACKER_LEFT_KNEE"},
-    {"right_knee", "MYTRACKER_RIGHT_KNEE"},
-    {"left_foot", "MYTRACKER_LEFT_FOOT"},
-    {"right_foot", "MYTRACKER_RIGHT_FOOT"},
+    {"chest"},
+    {"waist"},
+    {"left_knee"},
+    {"right_knee"},
+    {"left_foot"},
+    {"right_foot"},
 }};
+inline constexpr std::size_t kTrackerCount = kTrackerDefinitions.size();
+
+std::optional<TrackerIndex> FindTrackerIndexByName(std::string_view name);
 
 // Maps a transmitter's hardware id (RadioPacket::devId) to the skeleton tracker
 // it drives. For now assignments are fixed at compile time; replace each
 // placeholder devId with the id printed by the corresponding physical board.
-// A `trackerName` must match one of kTrackerDefinitions above.
 struct TrackerAssignment {
     uint32_t devId;
-    std::string_view trackerName;
+    TrackerIndex trackerIndex;
 };
 
-inline constexpr std::array<TrackerAssignment, 6> kTrackerAssignments = {{
-    {0xEBAE8F5C, "chest"},
-    {0x00000001, "waist"},
-    {0x00000003, "left_knee"},
-    {0x00000004, "right_knee"},
-    {0x00000005, "left_foot"},
-    {0x00000006, "right_foot"},
+inline std::array<TrackerAssignment, 6> kTrackerAssignments = {{
+    {0xEBAE8F5C, FindTrackerIndexByName("chest").value()},
 }};
 
 // Hamilton quaternion product a * b (composition of rotations).
@@ -92,7 +92,7 @@ double YawAngleAboutUp(const Quaternion &orientation);
 Quaternion YawAboutUp(double yawRad);
 
 struct TrackerPose {
-    std::string_view trackerName;
+    TrackerIndex trackerIndex = kInvalidTrackerIndex;
     vr::DriverPose_t pose;
 };
 

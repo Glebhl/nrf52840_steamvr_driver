@@ -86,6 +86,16 @@ vr::DriverPose_t ToDriverPose(const Vector3 &position, const Quaternion &rotatio
 
 } // namespace
 
+std::optional<TrackerIndex> FindTrackerIndexByName(std::string_view name) {
+    for (TrackerIndex index = 0; index < kTrackerDefinitions.size(); ++index) {
+        if (std::string_view(kTrackerDefinitions[index].name) == name) {
+            return index;
+        }
+    }
+
+    return std::nullopt;
+}
+
 Quaternion Multiply(const Quaternion &a, const Quaternion &b) {
     return {
         a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
@@ -156,7 +166,7 @@ TrackerPoseList ConvertSkeletonToTrackerPoses(const Skeleton &skeleton, const Ve
         const Bone &bone = skeleton[index];
 
         TrackerPose trackerPose = {};
-        trackerPose.trackerName = bone.trackerName;
+        trackerPose.trackerIndex = bone.trackerIndex;
         trackerPose.pose = ToDriverPose(endpoint, bone.joint.tilt);
         trackerPoses.push_back(trackerPose);
     }

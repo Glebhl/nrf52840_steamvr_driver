@@ -1,5 +1,6 @@
 #include "server_provider.hpp"
 
+#include <cctype>
 #include <cmath>
 #include <string>
 
@@ -8,6 +9,17 @@ namespace {
 // COM port; the baud must match the receiver firmware (RX_SERIAL_BAUD).
 constexpr const char *kSerialPort = "COM16";
 constexpr unsigned int kSerialBaud = 921600;
+
+std::string BuildTrackerSerialNumber(std::string_view name) {
+    std::string serialNumber = "MY_TRACKER_";
+    serialNumber.reserve(serialNumber.size() + name.size());
+
+    for (const char ch : name) {
+        serialNumber.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(ch))));
+    }
+
+    return serialNumber;
+}
 
 bool TryGetHeadPosition(pose_converter::Vector3 &headPosition) {
     vr::TrackedDevicePose_t headPose = {};
@@ -72,10 +84,11 @@ bool TryGetHeadOrientation(pose_converter::Quaternion &orientation) {
 } // namespace
 
 ServerProvider::ServerProvider() {
-    m_trackers.reserve(pose_converter::kTrackerDefinitions.size());
+    m_trackers.reserve(pose_converter::kTrackerCount);
 
     for (const pose_converter::TrackerDefinition &tracker : pose_converter::kTrackerDefinitions) {
-        m_trackers.push_back(std::make_unique<TrackerDevice>(tracker.name, tracker.serialNumber));
+        const std::string serialNumber = BuildTrackerSerialNumber(tracker.name);
+        m_trackers.push_back(std::make_unique<TrackerDevice>(tracker.name, serialNumber.c_str()));
     }
 }
 
@@ -109,12 +122,12 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
     constexpr std::size_t kLeftKnee = 2;
     constexpr std::size_t kRightKnee = 3;
     m_skeleton = {
-        {"chest", 0.3, pose_converter::kNoParent, {kUpright, {}}},
-        {"waist", 0.4, kChest, {kUpright, {}}},
-        {"left_knee", 0.5, kWaist, {kLeftLeg, {}}},
-        {"right_knee", 0.5, kWaist, {kRightLeg, {}}},
-        {"left_foot", 0.5, kLeftKnee, {kUpright, {}}},
-        {"right_foot", 0.5, kRightKnee, {kUpright, {}}},
+        {pose_converter::FindTrackerIndexByName("chest").value(), 0.3, pose_converter::kNoParent, {kUpright, {}}},
+        {pose_converter::FindTrackerIndexByName("waist").value(), 0.4, kChest, {kUpright, {}}},
+        {pose_converter::FindTrackerIndexByName("left_knee").value(), 0.5, kWaist, {kLeftLeg, {}}},
+        {pose_converter::FindTrackerIndexByName("right_knee").value(), 0.5, kWaist, {kRightLeg, {}}},
+        {pose_converter::FindTrackerIndexByName("left_foot").value(), 0.5, kLeftKnee, {kUpright, {}}},
+        {pose_converter::FindTrackerIndexByName("right_foot").value(), 0.5, kRightKnee, {kUpright, {}}},
     };
 
     // Bridge the receiver dongle's serial stream into the trackers. If the port
@@ -218,7 +231,7 @@ bool ServerProvider::ApplySkeletonPose(const pose_converter::Skeleton &skeleton,
 
     bool appliedAllTrackers = true;
     for (const pose_converter::TrackerPose &trackerPose : trackerPoses) {
-        TrackerDevice *tracker = FindTracker(trackerPose.trackerName);
+        TrackerDevice *tracker = TrackerAt(trackerPose.trackerIndex);
         if (tracker == nullptr) {
             appliedAllTrackers = false;
             continue;
@@ -232,14 +245,14 @@ bool ServerProvider::ApplySkeletonPose(const pose_converter::Skeleton &skeleton,
 
 void ServerProvider::OnSerialPacket(const serial::RadioPacket &packet) {
     // Resolve which tracker this transmitter drives (fixed assignment for now).
-    std::string_view trackerName;
+    pose_converter::TrackerIndex trackerIndex = pose_converter::kInvalidTrackerIndex;
     for (const pose_converter::TrackerAssignment &assignment : pose_converter::kTrackerAssignments) {
         if (assignment.devId == packet.devId) {
-            trackerName = assignment.trackerName;
+            trackerIndex = assignment.trackerIndex;
             break;
         }
     }
-    if (trackerName.empty()) {
+    if (trackerIndex >= m_trackerInputs.size()) {
         return; // unknown transmitter
     }
 
@@ -258,7 +271,7 @@ void ServerProvider::OnSerialPacket(const serial::RadioPacket &packet) {
         pose_converter::SensorOrientationToSteamVr(sensorOrientation);
 
     std::lock_guard<std::mutex> lock(m_inputMutex);
-    TrackerInput &input = m_trackerInputs[trackerName];
+    TrackerInput &input = m_trackerInputs[trackerIndex];
     input.orientation = orientation;
     input.hasData = true;
 }
@@ -273,11 +286,12 @@ void ServerProvider::ResetYaw() {
     const double hmdYaw = pose_converter::YawAngleAboutUp(hmdOrientation);
 
     std::lock_guard<std::mutex> lock(m_inputMutex);
-    for (const auto &entry : m_trackerInputs) {
-        if (!entry.second.hasData) {
+    for (pose_converter::TrackerIndex index = 0; index < m_trackerInputs.size(); ++index) {
+        const TrackerInput &input = m_trackerInputs[index];
+        if (!input.hasData) {
             continue;
         }
-        m_yawCorrectionFilter.CaptureReference(entry.first, entry.second.orientation, hmdYaw);
+        m_yawCorrectionFilter.CaptureReference(index, input.orientation, hmdYaw);
     }
 }
 
@@ -285,9 +299,13 @@ void ServerProvider::UpdateSkeletonFromInputs() {
     std::lock_guard<std::mutex> lock(m_inputMutex);
 
     for (pose_converter::Bone &bone : m_skeleton) {
-        const auto it = m_trackerInputs.find(bone.trackerName);
-        if (it != m_trackerInputs.end() && it->second.hasData) {
-            bone.joint.tilt = it->second.orientation; // raw; refined by the filter pipeline
+        if (bone.trackerIndex >= m_trackerInputs.size()) {
+            continue;
+        }
+
+        const TrackerInput &input = m_trackerInputs[bone.trackerIndex];
+        if (input.hasData) {
+            bone.joint.tilt = input.orientation; // raw; refined by the filter pipeline
         }
     }
 }
@@ -300,4 +318,12 @@ TrackerDevice *ServerProvider::FindTracker(std::string_view name) {
     }
 
     return nullptr;
+}
+
+TrackerDevice *ServerProvider::TrackerAt(pose_converter::TrackerIndex index) {
+    if (index >= m_trackers.size()) {
+        return nullptr;
+    }
+
+    return m_trackers[index].get();
 }

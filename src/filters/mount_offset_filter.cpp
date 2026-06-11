@@ -1,37 +1,49 @@
 #include "mount_offset_filter.hpp"
 
 #include "../config/json_config.hpp"
-#include <string>
-#include <unordered_map>
+#include <array>
+#include <optional>
 
 namespace filters {
 namespace {
 
-std::unordered_map<std::string_view, pose_converter::Quaternion> trackerMounts; 
+std::array<pose_converter::Quaternion, pose_converter::kTrackerCount> BuildTrackerMounts() {
+    std::array<pose_converter::Quaternion, pose_converter::kTrackerCount> trackerMounts = {};
 
-void loadTrackerMounts() {
     for (const config::TrackerConfig &tracker : config::get().trackers) {
+        const std::optional<pose_converter::TrackerIndex> trackerIndex =
+            pose_converter::FindTrackerIndexByName(tracker.name);
+        if (!trackerIndex) {
+            continue;
+        }
+
         const config::MountOffsetDeg &mount = tracker.mountOffsetDeg;
-        trackerMounts[tracker.name] = pose_converter::QuaternionFromEuler(mount.pitch, mount.yaw, mount.roll);
+        trackerMounts[*trackerIndex] = pose_converter::QuaternionFromEuler(mount.pitch, mount.yaw, mount.roll);
     }
+
+    return trackerMounts;
 }
 
 } // namespace
 
-pose_converter::Quaternion MountOffsetFilter::MountRotationFor(std::string_view trackerName) {
-    const auto mount = trackerMounts.find(trackerName);
-    if (mount != trackerMounts.end()) {
-        return mount->second;
+pose_converter::Quaternion MountOffsetFilter::MountRotationFor(pose_converter::TrackerIndex trackerIndex) {
+    // Config names are normalized once into indices so Apply() can stay on the
+    // frame path without string hashing or comparison.
+    static const std::array<pose_converter::Quaternion, pose_converter::kTrackerCount> trackerMounts =
+        BuildTrackerMounts();
+
+    if (trackerIndex >= trackerMounts.size()) {
+        return {};
     }
 
-    return {}; // unknown tracker: identity, no shift
+    return trackerMounts[trackerIndex];
 }
 
 void MountOffsetFilter::Apply(pose_converter::Skeleton &skeleton) {
     for (pose_converter::Bone &bone : skeleton) {
         // The mount is the tracker orientation relative to the bone tilt, so it
         // is removed by right-multiplying its conjugate.
-        const pose_converter::Quaternion mount = MountRotationFor(bone.trackerName);
+        const pose_converter::Quaternion mount = MountRotationFor(bone.trackerIndex);
         bone.joint.tilt = pose_converter::Multiply(bone.joint.tilt, pose_converter::Conjugate(mount));
     }
 }

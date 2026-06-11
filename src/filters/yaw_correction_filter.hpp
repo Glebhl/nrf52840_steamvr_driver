@@ -1,8 +1,7 @@
 #pragma once
 
+#include <array>
 #include <mutex>
-#include <string_view>
-#include <unordered_map>
 
 #include "../steamvr/pose_converter.hpp"
 #include "skeleton_filter.hpp"
@@ -24,13 +23,13 @@ class YawCorrectionFilter : public ISkeletonFilter {
     // Records a correction so that, after Apply, a tracker currently reporting
     // the raw `orientation` faces `referenceYaw` (radians about world up).
     // Re-recording overrides any previous correction for that tracker.
-    void CaptureReference(std::string_view trackerName,
+    void CaptureReference(pose_converter::TrackerIndex trackerIndex,
                           const pose_converter::Quaternion &orientation,
                           double referenceYaw);
 
   private:
     std::mutex m_mutex;
-    std::unordered_map<std::string_view, pose_converter::Quaternion> m_corrections;
+    std::array<pose_converter::Quaternion, pose_converter::kTrackerCount> m_corrections;
 };
 
 } // namespace filters
