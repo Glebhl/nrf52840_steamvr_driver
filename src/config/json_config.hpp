@@ -48,14 +48,12 @@ inline void to_json(json &j, const MountOffsetDeg &m) {
 
 struct TrackerConfig {
     std::string name;
-    std::string serialNumber;
     std::string devId;
     MountOffsetDeg mountOffsetDeg;
 };
 
 inline void from_json(const json &j, TrackerConfig &t) {
     t.name = j.at("name").get<std::string>();
-    t.serialNumber = j.at("serialNumber").get<std::string>();
     t.devId = j.at("devId").get<std::string>();
     t.mountOffsetDeg = j.at("mountOffsetDeg").get<MountOffsetDeg>();
 }
@@ -63,7 +61,6 @@ inline void from_json(const json &j, TrackerConfig &t) {
 inline void to_json(json &j, const TrackerConfig &t) {
     j = json{
         {"name", t.name},
-        {"serialNumber", t.serialNumber},
         {"devId", t.devId},
         {"mountOffsetDeg", t.mountOffsetDeg},
     };
