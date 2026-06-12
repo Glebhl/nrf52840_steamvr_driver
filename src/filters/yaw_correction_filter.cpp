@@ -6,9 +6,8 @@ void YawCorrectionFilter::CaptureReference(pose_converter::TrackerIndex trackerI
                                            const pose_converter::Quaternion &orientation,
                                            double referenceYaw) {
     if (trackerIndex >= m_corrections.size()) {
-        return;
+        m_corrections.resize(trackerIndex + 1);
     }
-
     // Offset the tracker's current heading onto the reference heading.
     const double trackerYaw = pose_converter::YawAngleAboutUp(orientation);
 
