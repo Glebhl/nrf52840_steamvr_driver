@@ -89,7 +89,7 @@ ServerProvider::ServerProvider() {
 
     for (const pose_converter::Bone &bone : m_skeleton) {
         const std::string serialNumber = BuildTrackerSerialNumber(bone.trackerName);
-        m_trackers.push_back(std::make_unique<TrackerDevice>(bone.trackerName.c_str(), serialNumber.c_str()));
+        m_trackers.push_back(std::make_unique<TrackerDevice>(bone.trackerName, serialNumber));
     }
 }
 
