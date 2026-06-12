@@ -170,19 +170,6 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
 
 void ServerProvider::CreateSkeleton() {
     // Standing-pose tilts
-    const pose_converter::Quaternion kUpright = {1.0, 0.0, 0.0, 0.0};
-    const pose_converter::Quaternion kLeftLeg = {0.99144486, 0.0, 0.0, -0.13052619};
-    const pose_converter::Quaternion kRightLeg = {0.99144486, 0.0, 0.0, 0.13052619};
-
-    std::unordered_map<std::string, pose_converter::Quaternion> defaultSkeletonAngles = {
-        {"chest", kUpright},
-        {"waist", kUpright},
-        {"left_knee", kLeftLeg},
-        {"right_knee", kRightLeg},
-        {"left_foot", kUpright},
-        {"right_foot", kUpright},
-    };
-
     const auto skeletonConfig = config::get().skeleton;
 
     m_skeleton.reserve(skeletonConfig.size());
@@ -193,7 +180,7 @@ void ServerProvider::CreateSkeleton() {
             0,
             skeletonPart.length,
             0,
-            {defaultSkeletonAngles[skeletonPart.trackerName]},
+            {{}, {}, {}},
         });
     }
 
