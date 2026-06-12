@@ -26,6 +26,8 @@ struct Quaternion {
 
 struct SkeletonJoint {
     Quaternion tilt;
+    Vector3 linearAcceleration;
+    Vector3 angularVelocity;
 };
 
 using TrackerIndex = std::size_t;

@@ -52,10 +52,11 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     void UpdateSkeletonFromInputs();
     void CreateSkeleton();
 
-    // Latest raw orientation reported for a tracker over serial.
+    // Latest raw sensor values reported for a tracker over serial.
     struct TrackerInput {
         pose_converter::Quaternion orientation;
-        bool hasData = false;
+        pose_converter::Vector3 linearAcceleration;
+        pose_converter::Vector3 angularVelocity;
     };
 
     std::vector<std::unique_ptr<TrackerDevice>> m_trackers;

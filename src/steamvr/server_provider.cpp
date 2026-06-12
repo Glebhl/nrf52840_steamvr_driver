@@ -279,24 +279,22 @@ void ServerProvider::OnSerialPacket(const serial::RadioPacket &packet) {
         return; // unknown transmitter
     }
 
-    // Only orientation packets feed the skeleton today. Other payload types
-    // (e.g. a battery-only packet) will be dispatched from here later.
-    if (!packet.Has(serial::kFlagQuat)) {
-        return;
-    }
-
-    // The transmitter reports orientation in its body frame (X forward, Y right,
-    // Z down); convert it into SteamVR's frame before it drives a bone.
-    const pose_converter::Quaternion sensorOrientation = {
-        packet.quat[0], packet.quat[1], packet.quat[2], packet.quat[3],
-    };
-    const pose_converter::Quaternion orientation =
-        pose_converter::SensorOrientationToSteamVr(sensorOrientation);
-
     std::lock_guard<std::mutex> lock(m_inputMutex);
     TrackerInput &input = m_trackerInputs[trackerIndex];
-    input.orientation = orientation;
-    input.hasData = true;
+    if (packet.Has(serial::kFlagQuat)) {
+        // The transmitter reports orientation in its body frame (X forward, Y right,
+        // Z down); convert it into SteamVR's frame before it drives a bone.
+        const pose_converter::Quaternion sensorOrientation = {
+            packet.quat[0], packet.quat[1], packet.quat[2], packet.quat[3],
+        };
+        input.orientation = pose_converter::SensorOrientationToSteamVr(sensorOrientation);
+    }
+    if (packet.Has(serial::kFlagAccel)) {
+        input.linearAcceleration = {packet.accel[0], packet.accel[1], packet.accel[2]};
+    }
+    if (packet.Has(serial::kFlagGyro)) {
+        input.angularVelocity = {packet.gyro[0], packet.gyro[1], packet.gyro[2]};
+    }
 }
 
 void ServerProvider::ResetYaw() {
@@ -311,9 +309,6 @@ void ServerProvider::ResetYaw() {
     std::lock_guard<std::mutex> lock(m_inputMutex);
     for (pose_converter::TrackerIndex index = 0; index < m_trackerInputs.size(); ++index) {
         const TrackerInput &input = m_trackerInputs[index];
-        if (!input.hasData) {
-            continue;
-        }
         m_yawCorrectionFilter.CaptureReference(index, input.orientation, hmdYaw);
     }
 }
@@ -327,9 +322,9 @@ void ServerProvider::UpdateSkeletonFromInputs() {
         }
 
         const TrackerInput &input = m_trackerInputs[bone.trackerIndex];
-        if (input.hasData) {
-            bone.joint.tilt = input.orientation; // raw; refined by the filter pipeline
-        }
+        bone.joint.tilt = input.orientation; // raw; refined by the filter pipeline
+        bone.joint.linearAcceleration = input.linearAcceleration;
+        bone.joint.angularVelocity = input.angularVelocity;
     }
 }
 
