@@ -250,11 +250,10 @@ bool ServerProvider::UpdateTrackerBatteryCharge(std::string_view name, float cha
 }
 
 bool ServerProvider::ApplySkeletonPose(const pose_converter::Skeleton &skeleton, const pose_converter::Vector3 &headPosition) {
-    const pose_converter::TrackerPoseList trackerPoses =
-        pose_converter::ConvertSkeletonToTrackerPoses(skeleton, headPosition);
+    pose_converter::ConvertSkeletonToTrackerPoses(skeleton, headPosition, m_conversionWorkspace, m_trackerPoses);
 
     bool appliedAllTrackers = true;
-    for (const pose_converter::TrackerPose &trackerPose : trackerPoses) {
+    for (const pose_converter::TrackerPose &trackerPose : m_trackerPoses) {
         TrackerDevice *tracker = TrackerAt(trackerPose.trackerIndex);
         if (tracker == nullptr) {
             appliedAllTrackers = false;

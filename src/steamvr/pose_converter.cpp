@@ -1,5 +1,6 @@
 #include "pose_converter.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace pose_converter {
@@ -31,13 +32,6 @@ Vector3 Rotate(const Quaternion &q, const Vector3 &v) {
         v.z + q.w * tz + (q.x * ty - q.y * tx),
     };
 }
-
-enum class ResolveState : char {
-    Unresolved,
-    Resolving,
-    Resolved,
-};
-
 
 const Vector3 &ResolveEndpoint(std::size_t index, const Skeleton &skeleton, const Vector3 &headPosition,
                                std::vector<Vector3> &endpoints, std::vector<ResolveState> &states) {
@@ -150,19 +144,20 @@ Quaternion SensorOrientationToSteamVr(const Quaternion &sensor) {
     return Multiply(Multiply(kBasis, sensor), kBasisConj);
 }
 
-TrackerPoseList ConvertSkeletonToTrackerPoses(const Skeleton &skeleton, const Vector3 &headPosition) {
+void ConvertSkeletonToTrackerPoses(const Skeleton &skeleton, const Vector3 &headPosition,
+                                   ConversionWorkspace &workspace, TrackerPoseList &trackerPoses) {
     const std::size_t count = skeleton.size();
-
     // Endpoints resolved on demand; a bone resolves its parent first, so bone
     // order in the skeleton is irrelevant
-    std::vector<Vector3> endpoints(count);
-    std::vector<ResolveState> states(count, ResolveState::Unresolved);
+    workspace.endpoints.resize(count);
+    workspace.states.resize(count);
+    std::fill(workspace.states.begin(), workspace.states.end(), ResolveState::Unresolved);
 
-    TrackerPoseList trackerPoses;
+    trackerPoses.clear();
     trackerPoses.reserve(count);
 
     for (std::size_t index = 0; index < count; ++index) {
-        const Vector3 &endpoint = ResolveEndpoint(index, skeleton, headPosition, endpoints, states);
+        const Vector3 &endpoint = ResolveEndpoint(index, skeleton, headPosition, workspace.endpoints, workspace.states);
         const Bone &bone = skeleton[index];
 
         TrackerPose trackerPose = {};
@@ -170,8 +165,6 @@ TrackerPoseList ConvertSkeletonToTrackerPoses(const Skeleton &skeleton, const Ve
         trackerPose.pose = ToDriverPose(endpoint, bone.joint.tilt);
         trackerPoses.push_back(trackerPose);
     }
-
-    return trackerPoses;
 }
 
 } // namespace pose_converter

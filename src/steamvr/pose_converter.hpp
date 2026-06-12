@@ -85,6 +85,17 @@ struct TrackerPose {
 
 using TrackerPoseList = std::vector<TrackerPose>;
 
+enum class ResolveState : char {
+    Unresolved,
+    Resolving,
+    Resolved,
+};
+
+struct ConversionWorkspace {
+    std::vector<Vector3> endpoints;
+    std::vector<ResolveState> states;
+};
+
 // Converts a tracker's fused orientation from the transmitter's body frame
 // (X forward, Y right, Z down — aerospace/NED style) into SteamVR's frame
 // (X right, Y up, Z back). Without this the rotation axes come out permuted
@@ -92,6 +103,7 @@ using TrackerPoseList = std::vector<TrackerPose>;
 Quaternion SensorOrientationToSteamVr(const Quaternion &sensor);
 
 // Resolves a tracker pose for every bone using tilts
-TrackerPoseList ConvertSkeletonToTrackerPoses(const Skeleton &skeleton, const Vector3 &headPosition);
+void ConvertSkeletonToTrackerPoses(const Skeleton &skeleton, const Vector3 &headPosition,
+                                   ConversionWorkspace &workspace, TrackerPoseList &trackerPoses);
 
 } // namespace pose_converter

@@ -60,6 +60,8 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
 
     std::vector<std::unique_ptr<TrackerDevice>> m_trackers;
     pose_converter::Skeleton m_skeleton;
+    pose_converter::ConversionWorkspace m_conversionWorkspace;
+    pose_converter::TrackerPoseList m_trackerPoses;
 
     // Skeleton processing pipeline, applied in order each frame.
     filters::YawCorrectionFilter m_yawCorrectionFilter;
