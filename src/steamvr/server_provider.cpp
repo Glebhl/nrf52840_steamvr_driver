@@ -191,6 +191,7 @@ void ServerProvider::RunFrame() {
 
     // Filter pipeline: the raw skeleton flows through each stage in order, every
     // filter refining the bone tilts in place before the next one runs.
+    m_doubleClickFilter.Apply(m_skeleton);
     m_yawCorrectionFilter.Apply(m_skeleton);
     m_mountOffsetFilter.Apply(m_skeleton);
 
