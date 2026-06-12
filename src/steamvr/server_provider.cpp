@@ -14,6 +14,8 @@ namespace {
 // COM port; the baud must match the receiver firmware (RX_SERIAL_BAUD).
 constexpr const char *kSerialPort = "COM16";
 constexpr unsigned int kSerialBaud = 921600;
+constexpr std::string_view kYawResetTrackerName = "chest";
+constexpr std::string_view kFullResetTrackerName = "right_knee";
 
 std::string ResolveConfigPath() {
     constexpr const char *kConfigResourceName = "{mytracker}/config.json";
@@ -143,7 +145,9 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
     CreateSkeleton();
     CreateTrackerAssignments();
     m_doubleClickFilter.SetDoubleClickHandler(
-        [this](pose_converter::TrackerIndex, std::string_view) { ResetYaw(); });
+        [this](pose_converter::TrackerIndex trackerIndex, std::string_view trackerName) {
+            HandleTrackerDoubleClick(trackerIndex, trackerName);
+        });
 
     m_trackerInputs.resize(m_skeleton.size());
     m_trackers.reserve(m_skeleton.size());
@@ -348,6 +352,15 @@ void ServerProvider::OnSerialPacket(const serial::RadioPacket &packet) {
     }
     if (packet.Has(serial::kFlagGyro)) {
         input.angularVelocity = {packet.gyro[0], packet.gyro[1], packet.gyro[2]};
+    }
+}
+
+void ServerProvider::HandleTrackerDoubleClick(pose_converter::TrackerIndex,
+                                              std::string_view trackerName) {
+    if (trackerName == kYawResetTrackerName) {
+        ResetYaw();
+    } else if (trackerName == kFullResetTrackerName) {
+        FullReset();
     }
 }
 

@@ -53,6 +53,8 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
 
     // Called by the serial reader thread for every decoded radio packet.
     void OnSerialPacket(const serial::RadioPacket &packet);
+    void HandleTrackerDoubleClick(pose_converter::TrackerIndex trackerIndex,
+                                  std::string_view trackerName);
 
     // Copies the latest raw tracker orientations into the skeleton's bone tilts.
     // The filter pipeline in RunFrame then refines them in place.
