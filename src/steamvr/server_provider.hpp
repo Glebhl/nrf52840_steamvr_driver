@@ -8,8 +8,9 @@
 #include <string_view>
 #include <vector>
 
-#include "../filters/mount_offset_filter.hpp"
 #include "../filters/double_click_filter.hpp"
+#include "../filters/full_reset_filter.hpp"
+#include "../filters/mount_offset_filter.hpp"
 #include "../filters/yaw_correction_filter.hpp"
 #include "../serial/serial_packet.hpp"
 #include "../serial/serial_reader.hpp"
@@ -41,6 +42,10 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     // Not wired to any trigger yet — call this to perform a reset.
     void ResetYaw();
 
+    // Captures a full-orientation reset for every tracker that has data. The
+    // reset is applied after yaw correction and mounting offsets.
+    void FullReset();
+
   private:
     TrackerDevice *FindTracker(std::string_view name);
     TrackerDevice *TrackerAt(pose_converter::TrackerIndex index);
@@ -69,6 +74,7 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     filters::DoubleClickFilter m_doubleClickFilter;
     filters::YawCorrectionFilter m_yawCorrectionFilter;
     filters::MountOffsetFilter m_mountOffsetFilter;
+    filters::FullResetFilter m_fullResetFilter;
 
     std::unique_ptr<serial::SerialReader> m_serialReader;
     std::mutex m_inputMutex;

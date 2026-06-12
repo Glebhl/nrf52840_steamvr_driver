@@ -220,6 +220,7 @@ void ServerProvider::RunFrame() {
     m_doubleClickFilter.Apply(m_skeleton);
     m_yawCorrectionFilter.Apply(m_skeleton);
     m_mountOffsetFilter.Apply(m_skeleton);
+    m_fullResetFilter.Apply(m_skeleton);
 
     pose_converter::Vector3 headPosition;
     if (TryGetHeadPosition(headPosition)) {
@@ -340,6 +341,30 @@ void ServerProvider::ResetYaw() {
         const pose_converter::Quaternion mountedOrientation =
             pose_converter::Multiply(input.orientation, pose_converter::Conjugate(mount));
         m_yawCorrectionFilter.CaptureReference(index, mountedOrientation, hmdYaw);
+    }
+}
+
+void ServerProvider::FullReset() {
+    std::lock_guard<std::mutex> lock(m_inputMutex);
+
+    pose_converter::Skeleton resetSkeleton = m_skeleton;
+    for (pose_converter::Bone &bone : resetSkeleton) {
+        if (bone.trackerIndex >= m_trackerInputs.size()) {
+            continue;
+        }
+
+        bone.joint.tilt = m_trackerInputs[bone.trackerIndex].orientation;
+    }
+
+    m_yawCorrectionFilter.Apply(resetSkeleton);
+    m_mountOffsetFilter.Apply(resetSkeleton);
+
+    for (const pose_converter::Bone &bone : resetSkeleton) {
+        if (bone.trackerIndex >= m_trackerInputs.size()) {
+            continue;
+        }
+
+        m_fullResetFilter.CaptureReference(bone.trackerIndex, bone.joint.tilt, {});
     }
 }
 
