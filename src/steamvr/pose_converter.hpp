@@ -41,6 +41,7 @@ struct Bone {
     TrackerName trackerName = "N/A";
     TrackerIndex trackerIndex = kInvalidTrackerIndex;
     double length = 0.0;
+    Vector3 parentOffset;
     std::size_t parentIndex = kNoParent;
     SkeletonJoint joint;
 };

@@ -42,11 +42,19 @@ const Vector3 &ResolveEndpoint(std::size_t index, const Skeleton &skeleton, cons
     const Bone &bone = skeleton[index];
     states[index] = ResolveState::Resolving;
 
-    // Start at the parent's endpoint, or the head for a root / invalid / cyclic parent
+    // Start at the parent's endpoint, or the head for a root / invalid / cyclic parent.
+    // parentOffset moves the child joint away from that endpoint, e.g. from the
+    // pelvis center to the left/right hip socket.
     Vector3 start = headPosition;
     const std::size_t parent = bone.parentIndex;
     if (parent < skeleton.size() && parent != index && states[parent] != ResolveState::Resolving) {
         start = ResolveEndpoint(parent, skeleton, headPosition, endpoints, states);
+        const Vector3 parentOffset = Rotate(skeleton[parent].joint.tilt, bone.parentOffset);
+        start = {
+            start.x + parentOffset.x,
+            start.y + parentOffset.y,
+            start.z + parentOffset.z,
+        };
     }
 
     // The bone points along local -Y, rotated by the joint tilt

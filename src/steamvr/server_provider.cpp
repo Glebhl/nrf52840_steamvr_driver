@@ -179,6 +179,7 @@ void ServerProvider::CreateSkeleton() {
             skeletonPart.trackerName,
             0,
             skeletonPart.length,
+            skeletonPart.parentOffset,
             0,
             {{}, {}, {}},
         });

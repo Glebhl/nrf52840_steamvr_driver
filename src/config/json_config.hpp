@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../steamvr/pose_converter.hpp"
 #include <json.hpp>
 #include <optional>
 #include <string>
@@ -69,12 +70,23 @@ inline void to_json(json &j, const TrackerConfig &t) {
 struct SkeletonPart {
     std::string trackerName;
     double length;
+    pose_converter::Vector3 parentOffset;
     std::optional<std::string> parent;
 };
 
 inline void from_json(const json &j, SkeletonPart &s) {
     s.trackerName = j.at("trackerName").get<std::string>();
     s.length = j.at("length").get<double>();
+
+    s.parentOffset = {};
+    const auto parentOffset = j.find("parentOffset");
+    if (parentOffset != j.end() && !parentOffset->is_null()) {
+        s.parentOffset = {
+            parentOffset->at("x").get<double>(),
+            parentOffset->at("y").get<double>(),
+            parentOffset->at("z").get<double>(),
+        };
+    }
 
     const auto parent = j.find("parent");
     if (parent != j.end() && !parent->is_null()) {
@@ -89,6 +101,14 @@ inline void to_json(json &j, const SkeletonPart &s) {
         {"trackerName", s.trackerName},
         {"length", s.length},
     };
+
+    if (s.parentOffset.x != 0.0 || s.parentOffset.y != 0.0 || s.parentOffset.z != 0.0) {
+        j["parentOffset"] = {
+            {"x", s.parentOffset.x},
+            {"y", s.parentOffset.y},
+            {"z", s.parentOffset.z},
+        };
+    }
 
     if (s.parent) {
         j["parent"] = *s.parent;
