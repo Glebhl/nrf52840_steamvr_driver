@@ -2,6 +2,7 @@
 
 #include "../config/json_config.hpp"
 #include <array>
+#include <chrono>
 #include <cctype>
 #include <cmath>
 #include <exception>
@@ -16,6 +17,8 @@ constexpr const char *kSerialPort = "COM16";
 constexpr unsigned int kSerialBaud = 921600;
 constexpr std::string_view kYawResetTrackerName = "chest";
 constexpr std::string_view kFullResetTrackerName = "right_knee";
+constexpr auto kYawResetDoubleClickDelay = std::chrono::seconds(1);
+constexpr auto kFullResetDoubleClickDelay = std::chrono::seconds(3);
 
 std::string ResolveConfigPath() {
     constexpr const char *kConfigResourceName = "{mytracker}/config.json";
@@ -251,6 +254,7 @@ const char *const *ServerProvider::GetInterfaceVersions() {
 
 void ServerProvider::RunFrame() {
     UpdateSkeletonFromInputs();
+    ApplyPendingTrackerDoubleClick();
 
     // Filter pipeline: the raw skeleton flows through each stage in order, every
     // filter refining the bone tilts in place before the next one runs.
@@ -358,8 +362,27 @@ void ServerProvider::OnSerialPacket(const serial::RadioPacket &packet) {
 void ServerProvider::HandleTrackerDoubleClick(pose_converter::TrackerIndex,
                                               std::string_view trackerName) {
     if (trackerName == kYawResetTrackerName) {
-        ResetYaw();
+        m_pendingDoubleClickAction = PendingDoubleClickAction::ResetYaw;
+        m_pendingDoubleClickAt = std::chrono::steady_clock::now() + kYawResetDoubleClickDelay;
     } else if (trackerName == kFullResetTrackerName) {
+        m_pendingDoubleClickAction = PendingDoubleClickAction::FullReset;
+        m_pendingDoubleClickAt = std::chrono::steady_clock::now() + kFullResetDoubleClickDelay;
+    }
+}
+
+void ServerProvider::ApplyPendingTrackerDoubleClick() {
+    if (m_pendingDoubleClickAction == PendingDoubleClickAction::None ||
+        std::chrono::steady_clock::now() < m_pendingDoubleClickAt) {
+        return;
+    }
+
+    const PendingDoubleClickAction action = m_pendingDoubleClickAction;
+    m_pendingDoubleClickAction = PendingDoubleClickAction::None;
+    m_pendingDoubleClickAt = {};
+
+    if (action == PendingDoubleClickAction::ResetYaw) {
+        ResetYaw();
+    } else if (action == PendingDoubleClickAction::FullReset) {
         FullReset();
     }
 }
