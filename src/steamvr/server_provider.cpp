@@ -6,7 +6,6 @@
 #include <exception>
 #include <stdexcept>
 #include <string>
-#include <unordered_map>
 
 namespace {
 // Serial link to the receiver dongle. Adjust the port to match the dongle's
@@ -184,47 +183,28 @@ void ServerProvider::CreateSkeleton() {
         {"right_foot", kUpright},
     };
 
-    const auto &skeletonConfig = config::get().skeleton;
+    const auto skeletonConfig = config::get().skeleton;
 
-    m_skeleton.clear();
     m_skeleton.reserve(skeletonConfig.size());
 
-    std::unordered_map<std::string, pose_converter::TrackerIndex> trackerIndices;
-    trackerIndices.reserve(skeletonConfig.size());
-
-    for (pose_converter::TrackerIndex index = 0; index < skeletonConfig.size(); ++index) {
-        const std::string &trackerName = skeletonConfig[index].trackerName;
-        const bool inserted = trackerIndices.emplace(trackerName, index).second;
-        if (!inserted) {
-            throw std::runtime_error("Duplicate skeleton tracker name: " + trackerName);
-        }
-    }
-
-    for (pose_converter::TrackerIndex index = 0; index < skeletonConfig.size(); ++index) {
-        const config::SkeletonPart &skeletonPart = skeletonConfig[index];
-
-        std::size_t parentIndex = pose_converter::kNoParent;
-        if (skeletonPart.parent) {
-            const auto parent = trackerIndices.find(*skeletonPart.parent);
-            if (parent == trackerIndices.end()) {
-                throw std::runtime_error("Unknown skeleton parent: " + *skeletonPart.parent);
-            }
-            parentIndex = parent->second;
-        }
-
-        pose_converter::Quaternion defaultAngle = kUpright;
-        const auto angle = defaultSkeletonAngles.find(skeletonPart.trackerName);
-        if (angle != defaultSkeletonAngles.end()) {
-            defaultAngle = angle->second;
-        }
-
+    for (const config::SkeletonPart &skeletonPart : skeletonConfig) {
         m_skeleton.push_back({
             skeletonPart.trackerName,
-            index,
+            0,
             skeletonPart.length,
-            parentIndex,
-            {defaultAngle, {}, {}},
+            0,
+            {defaultSkeletonAngles[skeletonPart.trackerName]},
         });
+    }
+
+    for (size_t boneIndex = 0; boneIndex < m_skeleton.size(); ++boneIndex) {
+        m_skeleton[boneIndex].trackerIndex = pose_converter::FindTrackerIndexByName(
+            m_skeleton, skeletonConfig[boneIndex].trackerName
+        ).value();
+
+        m_skeleton[boneIndex].parentIndex = pose_converter::FindTrackerIndexByName(
+            m_skeleton, skeletonConfig[boneIndex].parent.value_or("N/A")
+        ).value_or(pose_converter::kNoParent);
     }
 }
 
