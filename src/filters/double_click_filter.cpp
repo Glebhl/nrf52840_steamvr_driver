@@ -6,8 +6,8 @@
 namespace filters {
 namespace {
 
-constexpr double kClickAccelerationThresholdG = 1.8;
-constexpr double kReleaseAccelerationThresholdG = 1.1;
+constexpr double kClickAccelerationThresholdG = 1.6;
+constexpr double kReleaseAccelerationThresholdG = 1.0;
 constexpr auto kDoubleClickWindow = std::chrono::milliseconds(650);
 constexpr auto kClickCooldown = std::chrono::milliseconds(120);
 
