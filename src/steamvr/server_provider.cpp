@@ -92,6 +92,8 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
     vr::VRDriverLog()->Log("mytracker: Init");
 
     CreateSkeleton();
+    m_doubleClickFilter.SetDoubleClickHandler(
+        [this](pose_converter::TrackerIndex, std::string_view) { ResetYaw(); });
 
     m_trackerInputs.resize(m_skeleton.size());
     m_trackers.reserve(m_skeleton.size());
