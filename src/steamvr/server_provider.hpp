@@ -2,10 +2,11 @@
 
 #include <openvr_driver.h>
 
-#include <array>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "../filters/double_click_filter.hpp"
@@ -57,6 +58,7 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     // The filter pipeline in RunFrame then refines them in place.
     void UpdateSkeletonFromInputs();
     void CreateSkeleton();
+    void CreateTrackerAssignments();
 
     // Latest raw sensor values reported for a tracker over serial.
     struct TrackerInput {
@@ -79,4 +81,5 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     std::unique_ptr<serial::SerialReader> m_serialReader;
     std::mutex m_inputMutex;
     std::vector<TrackerInput> m_trackerInputs;
+    std::unordered_map<uint32_t, pose_converter::TrackerIndex> m_trackerAssignments;
 };

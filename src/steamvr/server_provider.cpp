@@ -1,9 +1,11 @@
 #include "server_provider.hpp"
 
 #include "../config/json_config.hpp"
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <exception>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -65,6 +67,16 @@ bool TryGetHeadPosition(pose_converter::Vector3 &headPosition) {
         transform.m[2][3],
     };
     return true;
+}
+
+uint32_t ParseDevId(const std::string &text) {
+    std::size_t parsed = 0;
+    const unsigned long value = std::stoul(text, &parsed, 0);
+    if (parsed != text.size() || value > std::numeric_limits<uint32_t>::max()) {
+        throw std::runtime_error("Invalid tracker devId: " + text);
+    }
+
+    return static_cast<uint32_t>(value);
 }
 
 // Rotation part of a SteamVR pose matrix as a quaternion (standard trace method).
@@ -129,6 +141,7 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
     }
 
     CreateSkeleton();
+    CreateTrackerAssignments();
     m_doubleClickFilter.SetDoubleClickHandler(
         [this](pose_converter::TrackerIndex, std::string_view) { ResetYaw(); });
 
@@ -193,6 +206,25 @@ void ServerProvider::CreateSkeleton() {
         m_skeleton[boneIndex].parentIndex = pose_converter::FindTrackerIndexByName(
             m_skeleton, skeletonConfig[boneIndex].parent.value_or("N/A")
         ).value_or(pose_converter::kNoParent);
+    }
+}
+
+void ServerProvider::CreateTrackerAssignments() {
+    m_trackerAssignments.clear();
+    m_trackerAssignments.reserve(config::get().trackers.size());
+
+    for (const config::TrackerConfig &tracker : config::get().trackers) {
+        const std::optional<pose_converter::TrackerIndex> trackerIndex =
+            pose_converter::FindTrackerIndexByName(m_skeleton, tracker.name);
+        if (!trackerIndex) {
+            throw std::runtime_error("Tracker assignment references unknown tracker: " + tracker.name);
+        }
+
+        const uint32_t devId = ParseDevId(tracker.devId);
+        const bool inserted = m_trackerAssignments.emplace(devId, *trackerIndex).second;
+        if (!inserted) {
+            throw std::runtime_error("Duplicate tracker devId: " + tracker.devId);
+        }
     }
 }
 
@@ -296,20 +328,13 @@ bool ServerProvider::ApplySkeletonPose(const pose_converter::Skeleton &skeleton,
 }
 
 void ServerProvider::OnSerialPacket(const serial::RadioPacket &packet) {
-    // Resolve which tracker this transmitter drives (fixed assignment for now).
-    pose_converter::TrackerIndex trackerIndex = pose_converter::kInvalidTrackerIndex;
-    for (const pose_converter::TrackerAssignment &assignment : pose_converter::kTrackerAssignments) {
-        if (assignment.devId == packet.devId) {
-            trackerIndex = assignment.trackerIndex;
-            break;
-        }
-    }
-    if (trackerIndex >= m_trackerInputs.size()) {
+    const auto assignment = m_trackerAssignments.find(packet.devId);
+    if (assignment == m_trackerAssignments.end() || assignment->second >= m_trackerInputs.size()) {
         return; // unknown transmitter
     }
 
     std::lock_guard<std::mutex> lock(m_inputMutex);
-    TrackerInput &input = m_trackerInputs[trackerIndex];
+    TrackerInput &input = m_trackerInputs[assignment->second];
     if (packet.Has(serial::kFlagQuat)) {
         // The transmitter reports orientation in its body frame (X forward, Y right,
         // Z down); convert it into SteamVR's frame before it drives a bone.

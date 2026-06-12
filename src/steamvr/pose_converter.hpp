@@ -2,9 +2,7 @@
 
 #include <openvr_driver.h>
 
-#include <array>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -50,18 +48,6 @@ struct Bone {
 using Skeleton = std::vector<Bone>;
 
 std::optional<TrackerIndex> FindTrackerIndexByName(Skeleton &skeleton, std::string_view name);
-
-// Maps a transmitter's hardware id (RadioPacket::devId) to the skeleton tracker
-// it drives. For now assignments are fixed at compile time; replace each
-// placeholder devId with the id printed by the corresponding physical board.
-struct TrackerAssignment {
-    uint32_t devId;
-    TrackerIndex trackerIndex;
-};
-
-inline std::array<TrackerAssignment, 6> kTrackerAssignments = {{
-    {0xEBAE8F5C, 0}, // TODO replace the number with real index 
-}};
 
 // Hamilton quaternion product a * b (composition of rotations).
 Quaternion Multiply(const Quaternion &a, const Quaternion &b);
