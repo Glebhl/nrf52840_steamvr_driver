@@ -30,12 +30,14 @@ struct SkeletonJoint {
 };
 
 using TrackerIndex = std::size_t;
+using TrackerName = std::string;
 
 // A marking for a root bone
 inline constexpr std::size_t kNoParent = static_cast<std::size_t>(-1);
 inline constexpr TrackerIndex kInvalidTrackerIndex = static_cast<TrackerIndex>(-1);
 
 struct Bone {
+    TrackerName trackerName = "N/A";
     TrackerIndex trackerIndex = kInvalidTrackerIndex;
     double length = 0.0;
     std::size_t parentIndex = kNoParent;
@@ -45,21 +47,7 @@ struct Bone {
 // Tree of bones
 using Skeleton = std::vector<Bone>;
 
-struct TrackerDefinition {
-    const char *name;
-};
-
-inline constexpr std::array<TrackerDefinition, 6> kTrackerDefinitions = {{
-    {"chest"},
-    {"waist"},
-    {"left_knee"},
-    {"right_knee"},
-    {"left_foot"},
-    {"right_foot"},
-}};
-inline constexpr std::size_t kTrackerCount = kTrackerDefinitions.size();
-
-std::optional<TrackerIndex> FindTrackerIndexByName(std::string_view name);
+std::optional<TrackerIndex> FindTrackerIndexByName(Skeleton &skeleton, std::string_view name);
 
 // Maps a transmitter's hardware id (RadioPacket::devId) to the skeleton tracker
 // it drives. For now assignments are fixed at compile time; replace each
@@ -70,7 +58,7 @@ struct TrackerAssignment {
 };
 
 inline std::array<TrackerAssignment, 6> kTrackerAssignments = {{
-    {0xEBAE8F5C, FindTrackerIndexByName("chest").value()},
+    {0xEBAE8F5C, 0}, // TODO replace the number with real index 
 }};
 
 // Hamilton quaternion product a * b (composition of rotations).

@@ -50,6 +50,7 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     // Copies the latest raw tracker orientations into the skeleton's bone tilts.
     // The filter pipeline in RunFrame then refines them in place.
     void UpdateSkeletonFromInputs();
+    void CreateSkeleton();
 
     // Latest raw orientation reported for a tracker over serial.
     struct TrackerInput {
@@ -66,5 +67,5 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
 
     std::unique_ptr<serial::SerialReader> m_serialReader;
     std::mutex m_inputMutex;
-    std::array<TrackerInput, pose_converter::kTrackerCount> m_trackerInputs;
+    std::vector<TrackerInput> m_trackerInputs;
 };

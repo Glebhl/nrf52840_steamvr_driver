@@ -7,12 +7,12 @@
 namespace filters {
 namespace {
 
-std::array<pose_converter::Quaternion, pose_converter::kTrackerCount> BuildTrackerMounts() {
-    std::array<pose_converter::Quaternion, pose_converter::kTrackerCount> trackerMounts = {};
+std::vector<pose_converter::Quaternion> BuildTrackerMounts(pose_converter::Skeleton &skeleton) {
+    std::vector<pose_converter::Quaternion> trackerMounts = {};
 
     for (const config::TrackerConfig &tracker : config::get().trackers) {
         const std::optional<pose_converter::TrackerIndex> trackerIndex =
-            pose_converter::FindTrackerIndexByName(tracker.name);
+            pose_converter::FindTrackerIndexByName(skeleton, tracker.name);
         if (!trackerIndex) {
             continue;
         }
@@ -26,11 +26,10 @@ std::array<pose_converter::Quaternion, pose_converter::kTrackerCount> BuildTrack
 
 } // namespace
 
-pose_converter::Quaternion MountOffsetFilter::MountRotationFor(pose_converter::TrackerIndex trackerIndex) {
+pose_converter::Quaternion MountOffsetFilter::MountRotationFor(pose_converter::Skeleton &skeleton, pose_converter::TrackerIndex trackerIndex) {
     // Config names are normalized once into indices so Apply() can stay on the
     // frame path without string hashing or comparison.
-    static const std::array<pose_converter::Quaternion, pose_converter::kTrackerCount> trackerMounts =
-        BuildTrackerMounts();
+    static const std::vector<pose_converter::Quaternion> trackerMounts = BuildTrackerMounts(skeleton);
 
     if (trackerIndex >= trackerMounts.size()) {
         return {};
@@ -43,7 +42,7 @@ void MountOffsetFilter::Apply(pose_converter::Skeleton &skeleton) {
     for (pose_converter::Bone &bone : skeleton) {
         // The mount is the tracker orientation relative to the bone tilt, so it
         // is removed by right-multiplying its conjugate.
-        const pose_converter::Quaternion mount = MountRotationFor(bone.trackerIndex);
+        const pose_converter::Quaternion mount = MountRotationFor(skeleton, bone.trackerIndex);
         bone.joint.tilt = pose_converter::Multiply(bone.joint.tilt, pose_converter::Conjugate(mount));
     }
 }

@@ -4,11 +4,12 @@
 
 #include <mutex>
 #include <string>
+#include <string_view>
 
 // A tracker object
 class TrackerDevice : public vr::ITrackedDeviceServerDriver {
   public:
-    TrackerDevice(const char *name, const char *serialNumber);
+    TrackerDevice(std::string_view name, std::string_view serialNumber);
 
     const char *Name() const;
     const char *SerialNumber() const;

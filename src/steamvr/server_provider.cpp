@@ -1,5 +1,6 @@
 #include "server_provider.hpp"
 
+#include "../config/json_config.hpp"
 #include <cctype>
 #include <cmath>
 #include <string>
@@ -84,11 +85,11 @@ bool TryGetHeadOrientation(pose_converter::Quaternion &orientation) {
 } // namespace
 
 ServerProvider::ServerProvider() {
-    m_trackers.reserve(pose_converter::kTrackerCount);
+    m_trackers.reserve(m_skeleton.size());
 
-    for (const pose_converter::TrackerDefinition &tracker : pose_converter::kTrackerDefinitions) {
-        const std::string serialNumber = BuildTrackerSerialNumber(tracker.name);
-        m_trackers.push_back(std::make_unique<TrackerDevice>(tracker.name, serialNumber.c_str()));
+    for (const pose_converter::Bone &bone : m_skeleton) {
+        const std::string serialNumber = BuildTrackerSerialNumber(bone.trackerName);
+        m_trackers.push_back(std::make_unique<TrackerDevice>(bone.trackerName.c_str(), serialNumber.c_str()));
     }
 }
 
@@ -111,24 +112,7 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
         }
     }
 
-    // Standing-pose tilts
-    const pose_converter::Quaternion kUpright = {1.0, 0.0, 0.0, 0.0};
-    const pose_converter::Quaternion kLeftLeg = {0.99144486, 0.0, 0.0, -0.13052619};
-    const pose_converter::Quaternion kRightLeg = {0.99144486, 0.0, 0.0, 0.13052619};
-
-    // Stub skeleton
-    constexpr std::size_t kChest = 0;
-    constexpr std::size_t kWaist = 1;
-    constexpr std::size_t kLeftKnee = 2;
-    constexpr std::size_t kRightKnee = 3;
-    m_skeleton = {
-        {pose_converter::FindTrackerIndexByName("chest").value(), 0.3, pose_converter::kNoParent, {kUpright, {}}},
-        {pose_converter::FindTrackerIndexByName("waist").value(), 0.4, kChest, {kUpright, {}}},
-        {pose_converter::FindTrackerIndexByName("left_knee").value(), 0.5, kWaist, {kLeftLeg, {}}},
-        {pose_converter::FindTrackerIndexByName("right_knee").value(), 0.5, kWaist, {kRightLeg, {}}},
-        {pose_converter::FindTrackerIndexByName("left_foot").value(), 0.5, kLeftKnee, {kUpright, {}}},
-        {pose_converter::FindTrackerIndexByName("right_foot").value(), 0.5, kRightKnee, {kUpright, {}}},
-    };
+    CreateSkeleton();
 
     // Bridge the receiver dongle's serial stream into the trackers. If the port
     // can't be opened we still load — the trackers just hold their stub pose.
@@ -143,6 +127,46 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
     }
 
     return vr::VRInitError_None;
+}
+
+void ServerProvider::CreateSkeleton() {
+    // Standing-pose tilts
+    const pose_converter::Quaternion kUpright = {1.0, 0.0, 0.0, 0.0};
+    const pose_converter::Quaternion kLeftLeg = {0.99144486, 0.0, 0.0, -0.13052619};
+    const pose_converter::Quaternion kRightLeg = {0.99144486, 0.0, 0.0, 0.13052619};
+
+    std::unordered_map<std::string, pose_converter::Quaternion> defaultSkeletonAngles = {
+        {"chest", kUpright},
+        {"waist", kUpright},
+        {"left_knee", kLeftLeg},
+        {"right_knee", kRightLeg},
+        {"left_foot", kUpright},
+        {"right_foot", kUpright},
+    };
+
+    const auto skeletonConfig = config::get().skeleton;
+
+    m_skeleton.reserve(skeletonConfig.size());
+
+    for (const config::SkeletonPart &skeletonPart : skeletonConfig) {
+        m_skeleton.push_back({
+            skeletonPart.trackerName,
+            0,
+            skeletonPart.length,
+            0,
+            {defaultSkeletonAngles[skeletonPart.trackerName], {}},
+        });
+    }
+
+    for (size_t boneIndex = 0; boneIndex < m_skeleton.size(); ++boneIndex) {
+        m_skeleton[boneIndex].trackerIndex = pose_converter::FindTrackerIndexByName(
+            m_skeleton, skeletonConfig[boneIndex].trackerName
+        ).value();
+
+        m_skeleton[boneIndex].parentIndex = pose_converter::FindTrackerIndexByName(
+            m_skeleton, skeletonConfig[boneIndex].parent.value_or("N/A")
+        ).value_or(pose_converter::kNoParent);
+    }
 }
 
 void ServerProvider::Cleanup() {

@@ -29,7 +29,7 @@ class YawCorrectionFilter : public ISkeletonFilter {
 
   private:
     std::mutex m_mutex;
-    std::array<pose_converter::Quaternion, pose_converter::kTrackerCount> m_corrections;
+    std::vector<pose_converter::Quaternion> m_corrections;
 };
 
 } // namespace filters

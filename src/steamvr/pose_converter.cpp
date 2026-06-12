@@ -86,9 +86,9 @@ vr::DriverPose_t ToDriverPose(const Vector3 &position, const Quaternion &rotatio
 
 } // namespace
 
-std::optional<TrackerIndex> FindTrackerIndexByName(std::string_view name) {
-    for (TrackerIndex index = 0; index < kTrackerDefinitions.size(); ++index) {
-        if (std::string_view(kTrackerDefinitions[index].name) == name) {
+std::optional<TrackerIndex> FindTrackerIndexByName(Skeleton &skeleton, std::string_view name) {
+    for (TrackerIndex index = 0; index < skeleton.size(); ++index) {
+        if (std::string_view(skeleton[index].trackerName) == name) {
             return index;
         }
     }

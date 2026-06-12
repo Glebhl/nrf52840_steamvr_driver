@@ -30,7 +30,7 @@ vr::DriverPose_t DefaultPose() {
 }
 } // namespace
 
-TrackerDevice::TrackerDevice(const char *name, const char *serialNumber)
+TrackerDevice::TrackerDevice(std::string_view name, std::string_view serialNumber)
     : m_name(name),
       m_serialNumber(serialNumber),
       m_pose(DefaultPose()) {
