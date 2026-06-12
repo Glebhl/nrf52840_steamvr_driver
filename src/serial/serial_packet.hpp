@@ -11,9 +11,9 @@
 // The wire format is documented in the receiver repo's README. Each radio
 // packet is wrapped in a sync-framed envelope:
 //
-//   +------+------+-----+-------------------+------+
-//   | 0xAA | 0x55 | len |   payload[len]    | crc8 |
-//   +------+------+-----+-------------------+------+
+//   +------+------+-----+--------------+------+
+//   | 0xAA | 0x55 | len | payload[len] | crc8 |
+//   +------+------+-----+--------------+------+
 //
 // and the payload itself is a fixed 8-byte header followed by the enabled
 // float fields, in flag-bit order.
