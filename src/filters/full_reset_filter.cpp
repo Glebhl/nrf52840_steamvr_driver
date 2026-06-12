@@ -12,7 +12,7 @@ void FullResetFilter::CaptureReference(pose_converter::TrackerIndex trackerIndex
     }
 
     m_corrections[trackerIndex] =
-        pose_converter::Multiply(referenceOrientation, pose_converter::Conjugate(orientation));
+        pose_converter::Multiply(pose_converter::Conjugate(orientation), referenceOrientation);
 }
 
 void FullResetFilter::Apply(pose_converter::Skeleton &skeleton) {
@@ -23,7 +23,7 @@ void FullResetFilter::Apply(pose_converter::Skeleton &skeleton) {
             continue;
         }
 
-        bone.joint.tilt = pose_converter::Multiply(m_corrections[bone.trackerIndex], bone.joint.tilt);
+        bone.joint.tilt = pose_converter::Multiply(bone.joint.tilt, m_corrections[bone.trackerIndex]);
     }
 }
 
