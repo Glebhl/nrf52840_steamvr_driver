@@ -8,7 +8,7 @@ namespace filters {
 namespace {
 
 std::vector<pose_converter::Quaternion> BuildTrackerMounts(pose_converter::Skeleton &skeleton) {
-    std::vector<pose_converter::Quaternion> trackerMounts = {};
+    std::vector<pose_converter::Quaternion> trackerMounts(skeleton.size());
 
     for (const config::TrackerConfig &tracker : config::get().trackers) {
         const std::optional<pose_converter::TrackerIndex> trackerIndex =

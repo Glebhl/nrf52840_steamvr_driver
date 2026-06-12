@@ -84,19 +84,21 @@ bool TryGetHeadOrientation(pose_converter::Quaternion &orientation) {
 }
 } // namespace
 
-ServerProvider::ServerProvider() {
-    m_trackers.reserve(m_skeleton.size());
-
-    for (const pose_converter::Bone &bone : m_skeleton) {
-        const std::string serialNumber = BuildTrackerSerialNumber(bone.trackerName);
-        m_trackers.push_back(std::make_unique<TrackerDevice>(bone.trackerName, serialNumber));
-    }
-}
+ServerProvider::ServerProvider() = default;
 
 vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
     VR_INIT_SERVER_DRIVER_CONTEXT(pDriverContext);
 
     vr::VRDriverLog()->Log("mytracker: Init");
+
+    CreateSkeleton();
+
+    m_trackerInputs.resize(m_skeleton.size());
+    m_trackers.reserve(m_skeleton.size());
+    for (const pose_converter::Bone &bone : m_skeleton) {
+        const std::string serialNumber = BuildTrackerSerialNumber(bone.trackerName);
+        m_trackers.push_back(std::make_unique<TrackerDevice>(bone.trackerName, serialNumber));
+    }
 
     for (const std::unique_ptr<TrackerDevice> &tracker : m_trackers) {
         const bool added = vr::VRServerDriverHost()->TrackedDeviceAdded(
@@ -111,8 +113,6 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
             return vr::VRInitError_Driver_Failed;
         }
     }
-
-    CreateSkeleton();
 
     // Bridge the receiver dongle's serial stream into the trackers. If the port
     // can't be opened we still load — the trackers just hold their stub pose.
@@ -154,7 +154,7 @@ void ServerProvider::CreateSkeleton() {
             0,
             skeletonPart.length,
             0,
-            {defaultSkeletonAngles[skeletonPart.trackerName], {}},
+            {defaultSkeletonAngles[skeletonPart.trackerName]},
         });
     }
 
