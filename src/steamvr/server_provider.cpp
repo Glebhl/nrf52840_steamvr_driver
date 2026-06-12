@@ -369,7 +369,10 @@ void ServerProvider::ResetYaw() {
     std::lock_guard<std::mutex> lock(m_inputMutex);
     for (pose_converter::TrackerIndex index = 0; index < m_trackerInputs.size(); ++index) {
         const TrackerInput &input = m_trackerInputs[index];
-        m_yawCorrectionFilter.CaptureReference(index, input.orientation, hmdYaw);
+        const pose_converter::Quaternion mount = filters::MountOffsetFilter::MountRotationFor(m_skeleton, index);
+        const pose_converter::Quaternion mountedOrientation =
+            pose_converter::Multiply(input.orientation, pose_converter::Conjugate(mount));
+        m_yawCorrectionFilter.CaptureReference(index, mountedOrientation, hmdYaw);
     }
 }
 

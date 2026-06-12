@@ -13,7 +13,6 @@ class MountOffsetFilter : public ISkeletonFilter {
   public:
     void Apply(pose_converter::Skeleton &skeleton) override;
 
-  private:
     // Mounting rotation for a tracker, or identity when it has no configured
     // mount (the bone tilt then passes through unchanged).
     static pose_converter::Quaternion MountRotationFor(pose_converter::Skeleton &skeleton, pose_converter::TrackerIndex trackerIndex);
