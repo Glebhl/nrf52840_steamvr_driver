@@ -3,6 +3,8 @@
 #include "../config/json_config.hpp"
 #include <cctype>
 #include <cmath>
+#include <exception>
+#include <stdexcept>
 #include <string>
 
 namespace {
@@ -10,6 +12,32 @@ namespace {
 // COM port; the baud must match the receiver firmware (RX_SERIAL_BAUD).
 constexpr const char *kSerialPort = "COM16";
 constexpr unsigned int kSerialBaud = 921600;
+
+std::string ResolveConfigPath() {
+    constexpr const char *kConfigResourceName = "{mytracker}/config.json";
+    constexpr const char *kDriverResourceDirectory = "";
+
+    vr::IVRResources *resources = vr::VRResources();
+    if (resources == nullptr) {
+        throw std::runtime_error("VRResources is unavailable");
+    }
+
+    std::array<char, 4096> path = {};
+    const uint32_t required = resources->GetResourceFullPath(
+        kConfigResourceName,
+        kDriverResourceDirectory,
+        path.data(),
+        static_cast<uint32_t>(path.size()));
+
+    if (required == 0) {
+        throw std::runtime_error("Cannot resolve config resource path");
+    }
+    if (required > path.size()) {
+        throw std::runtime_error("Config resource path is too long");
+    }
+
+    return path.data();
+}
 
 std::string BuildTrackerSerialNumber(std::string_view name) {
     std::string serialNumber = "MY_TRACKER_";
@@ -90,6 +118,15 @@ vr::EVRInitError ServerProvider::Init(vr::IVRDriverContext *pDriverContext) {
     VR_INIT_SERVER_DRIVER_CONTEXT(pDriverContext);
 
     vr::VRDriverLog()->Log("mytracker: Init");
+
+    try {
+        config::load(ResolveConfigPath());
+    } catch (const std::exception &e) {
+        std::string message = "mytracker: failed to load config: ";
+        message += e.what();
+        vr::VRDriverLog()->Log(message.c_str());
+        return vr::VRInitError_Driver_Failed;
+    }
 
     CreateSkeleton();
     m_doubleClickFilter.SetDoubleClickHandler(
