@@ -6,9 +6,9 @@
 namespace filters {
 namespace {
 
-constexpr double kClickAccelerationThresholdG = 2.4;
-constexpr double kReleaseAccelerationThresholdG = 1.6;
-constexpr auto kDoubleClickWindow = std::chrono::milliseconds(450);
+constexpr double kClickAccelerationThresholdG = 1.8;
+constexpr double kReleaseAccelerationThresholdG = 1.1;
+constexpr auto kDoubleClickWindow = std::chrono::milliseconds(650);
 constexpr auto kClickCooldown = std::chrono::milliseconds(120);
 
 double Length(const pose_converter::Vector3 &v) {
