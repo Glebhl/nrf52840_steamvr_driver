@@ -409,7 +409,9 @@ void ServerProvider::FullReset() {
     std::lock_guard<std::mutex> lock(m_inputMutex);
 
     for (const pose_converter::Bone &bone : m_skeleton) {
-        m_fullResetFilter.CaptureReference(bone.trackerIndex, bone.joint.tilt, {});
+        const double boneYaw = pose_converter::YawAngleAboutUp(bone.joint.tilt);
+        const pose_converter::Quaternion targetOrientation = pose_converter::YawAboutUp(boneYaw);
+        m_fullResetFilter.CaptureReference(bone.trackerIndex, bone.joint.tilt, targetOrientation);
     }
 }
 
