@@ -387,6 +387,7 @@ void ServerProvider::ApplyPendingTrackerDoubleClick(PendingDoubleClickAction exp
         ResetYaw();
     } else if (expectedAction == PendingDoubleClickAction::FullReset) {
         FullReset();
+        ResetYaw();
     }
 }
 
