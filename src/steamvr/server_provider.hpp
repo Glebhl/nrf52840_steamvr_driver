@@ -13,6 +13,7 @@
 #include "../filters/double_click_filter.hpp"
 #include "../filters/full_reset_filter.hpp"
 #include "../filters/mount_offset_filter.hpp"
+#include "../filters/waist_prediction_filter.hpp"
 #include "../filters/yaw_correction_filter.hpp"
 #include "../serial/serial_packet.hpp"
 #include "../serial/serial_reader.hpp"
@@ -87,6 +88,7 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     filters::YawCorrectionFilter m_yawCorrectionFilter;
     filters::MountOffsetFilter m_mountOffsetFilter;
     filters::FullResetFilter m_fullResetFilter;
+    filters::WaistPredictionFilter m_waistPredictionFilter;
 
     std::unique_ptr<serial::SerialReader> m_serialReader;
     std::mutex m_inputMutex;

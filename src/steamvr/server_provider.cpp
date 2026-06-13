@@ -266,6 +266,7 @@ void ServerProvider::RunFrame() {
     m_yawCorrectionFilter.Apply(m_skeleton);
     
     m_doubleClickFilter.Apply(m_skeleton);
+    m_waistPredictionFilter.Apply(m_skeleton);
 
     pose_converter::Vector3 headPosition;
     if (TryGetHeadPosition(headPosition)) {
