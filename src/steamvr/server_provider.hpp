@@ -49,6 +49,12 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     void FullReset();
 
   private:
+    enum class PendingDoubleClickAction {
+        None,
+        ResetYaw,
+        FullReset,
+    };
+
     TrackerDevice *FindTracker(std::string_view name);
     TrackerDevice *TrackerAt(pose_converter::TrackerIndex index);
 
@@ -56,7 +62,7 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     void OnSerialPacket(const serial::RadioPacket &packet);
     void HandleTrackerDoubleClick(pose_converter::TrackerIndex trackerIndex,
                                   std::string_view trackerName);
-    void ApplyPendingTrackerDoubleClick();
+    void ApplyPendingTrackerDoubleClick(PendingDoubleClickAction expectedAction);
 
     // Copies the latest raw tracker orientations into the skeleton's bone tilts.
     // The filter pipeline in RunFrame then refines them in place.
@@ -86,12 +92,6 @@ class ServerProvider : public vr::IServerTrackedDeviceProvider {
     std::mutex m_inputMutex;
     std::vector<TrackerInput> m_trackerInputs;
     std::unordered_map<uint32_t, pose_converter::TrackerIndex> m_trackerAssignments;
-
-    enum class PendingDoubleClickAction {
-        None,
-        ResetYaw,
-        FullReset,
-    };
 
     PendingDoubleClickAction m_pendingDoubleClickAction = PendingDoubleClickAction::None;
     std::chrono::steady_clock::time_point m_pendingDoubleClickAt = {};
